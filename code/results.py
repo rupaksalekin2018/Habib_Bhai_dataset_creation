@@ -16,15 +16,15 @@ def best_threshold(theft, score):
     return thresholds[np.argmax(f1[:-1])]
 
 
-def save_results(folder, model, train_meters, validation_class, validation_score,
+def save_results(folder, model, train_years, validation_class, validation_score,
                  test_class, test_score):
     # The validation split sets the threshold. The test split gives the results.
     threshold = best_threshold(validation_class > 0, validation_score)
     theft = test_class > 0
     found = test_score >= threshold
     values = {
-        "training meters": train_meters,
-        "test meters": len(theft),
+        "training years": train_years,
+        "test years": len(theft),
         "ROC AUC": roc_auc_score(theft, test_score),
         "average precision": average_precision_score(theft, test_score),
         "F1": f1_score(theft, found),

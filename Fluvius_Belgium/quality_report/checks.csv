@@ -7,6 +7,8 @@ wrong day labels,0
 wrong class labels,0
 wrong gap counts,0
 meters in the wrong split,0
+readings that differ between the files,0
 meters with the same true readings,0
 events that do not agree with their class,0
+"theft periods with a wrong number, place or length",0
 theft classes without meters,0

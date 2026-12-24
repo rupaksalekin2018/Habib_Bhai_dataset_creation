@@ -1,44 +1,47 @@
 """Functions that all three datasets use."""
 
 import hashlib
+from datetime import date, timedelta
 
 import numpy as np
 import polars as pl
 
-from settings import (MIN_ACTIVE_DAY_SHARE, MIN_DAY_KWH, MIN_MEASURED_SHARE,
-                      WORK)
+from settings import (LONG_GAP, MIN_ACTIVE_DAY_SHARE, MIN_DAY_KWH, MIN_DAYS,
+                      MIN_MEASURED_SHARE, PERIODS, WORK)
+
+
+def longest_part(kwh):
+    """Return the first day and the end of the longest part without a long gap.
+
+    kwh has the shape (days, 24). The part starts and stops with a complete day.
+    """
+    complete = np.nonzero(~np.isnan(kwh).any(axis=1))[0]
+    if len(complete) == 0:
+        return 0, 0
+    breaks = np.nonzero(np.diff(complete) > LONG_GAP)[0] + 1
+    parts = np.split(complete, breaks)
+    longest = max(parts, key=lambda part: part[-1] - part[0])
+    return int(longest[0]), int(longest[-1]) + 1
 
 
 def fill_gaps(kwh):
     """Fill empty hours with the same hour and weekday of the nearest week."""
     filled = kwh.copy()
-    days = kwh.shape[1]
+    days = len(kwh)
     for weeks in range(1, days // 7 + 1):
         for shift in (7 * weeks, -7 * weeks):
-            meter, day, hour = np.nonzero(np.isnan(filled))
-            if len(meter) == 0:
+            day, hour = np.nonzero(np.isnan(filled))
+            if len(day) == 0:
                 return filled
             source_day = day - shift
             inside = (source_day >= 0) & (source_day < days)
-            meter, day, hour = meter[inside], day[inside], hour[inside]
-            filled[meter, day, hour] = kwh[meter, source_day[inside], hour]
+            filled[day[inside], hour[inside]] = kwh[source_day[inside], hour[inside]]
     return filled
 
 
-def first_copies(block, seen):
-    """Return True for each meter whose readings are not in an earlier meter."""
-    new = np.zeros(len(block), dtype=bool)
-    for row, meter in enumerate(block):
-        code = hashlib.md5(meter.tobytes()).digest()
-        new[row] = code not in seen
-        seen.add(code)
-    return new
-
-
-def is_light(block):
+def is_light(kwh):
     """Find street lights: no use from 11:00 to 15:00 on most days."""
-    no_use = (block[:, :, 11:15] == 0).all(axis=2)
-    return no_use.mean(axis=1) > 0.9
+    return (kwh[:, 11:15] == 0).all(axis=1).mean() > 0.9
 
 
 def clean_and_save(name, blocks, meters, remove_lights=False):
@@ -48,59 +51,94 @@ def clean_and_save(name, blocks, meters, remove_lights=False):
     meters is a table with one row for each meter, in the same order.
     remove_lights must be False if the homes have solar panels, because such
     homes can also have no use from the grid during the day.
+
+    The meters have records with different lengths. The file kwh.bin has one
+    row of 24 hours for each day: all days of the first meter, then the next.
     """
-    source_meters = 0
-    enough_data = 0
-    regular_use = 0
-    homes = 0
-    seen = set()
-    keep, clean, gap_counts = [], [], []
-    for block in blocks:
-        gaps = np.isnan(block)
-        complete = gaps.mean(axis=(1, 2)) <= 1 - MIN_MEASURED_SHARE
-        rows = np.nonzero(complete)[0]
-        enough_data += len(rows)
-        block = np.round(fill_gaps(block[rows]), 3)
-        active_days = (block.sum(axis=2) >= MIN_DAY_KWH).mean(axis=1)
-        active = active_days >= MIN_ACTIVE_DAY_SHARE
-
-        rows, block = rows[active], block[active]
-        regular_use += len(rows)
-        if remove_lights:
-            home = ~is_light(block)
-            rows, block = rows[home], block[home]
-        homes += len(rows)
-
-        # The same home can be in the source two times. Keep the first copy.
-        new = first_copies(block, seen)
-        keep.append(source_meters + rows[new])
-        clean.append(block[new])
-        gap_counts.append(gaps[rows[new]].sum(axis=2).astype(np.uint8))
-        source_meters += len(gaps)
-
-    # Write the blocks one after the other to use less memory.
     folder = WORK / name
     folder.mkdir(parents=True, exist_ok=True)
-    keep = np.concatenate(keep)
-    output = np.lib.format.open_memmap(
-        folder / "kwh.npy", mode="w+", dtype=np.float32,
-        shape=(len(keep), *clean[0].shape[1:]))
-    first = 0
-    for block in clean:
-        output[first:first + len(block)] = block
-        first += len(block)
-    output.flush()
-    np.save(folder / "hours_filled.npy", np.concatenate(gap_counts))
-    meters[keep].write_csv(folder / "meters.csv")
+    steps = ["homes in the source", "one year or more without a long gap",
+             "enough measured hours", "regular use", "not a street light",
+             "no copy (final)"]
+    count_meters = dict.fromkeys(steps, 0)
+    count_days = dict.fromkeys(steps, 0)
 
+    def count(step, days):
+        count_meters[step] += 1
+        count_days[step] += int(days)
+
+    seen = set()
+    keep, gap_counts = [], []
+    number = -1
+    with open(folder / "kwh.bin", "wb") as file:
+        for block in blocks:
+            for kwh in block:
+                number += 1
+                if np.isnan(kwh).all():
+                    continue
+                count(steps[0], (~np.isnan(kwh)).any(axis=1).sum())
+                first, end = longest_part(kwh)
+                if end - first < MIN_DAYS:
+                    continue
+                count(steps[1], end - first)
+                kwh = kwh[first:end]
+                gaps = np.isnan(kwh)
+                if gaps.mean() > 1 - MIN_MEASURED_SHARE:
+                    continue
+                count(steps[2], end - first)
+                kwh = np.round(fill_gaps(kwh), 3)
+                active_days = kwh.sum(axis=1) >= MIN_DAY_KWH
+                if active_days.mean() < MIN_ACTIVE_DAY_SHARE:
+                    continue
+                count(steps[3], end - first)
+                if remove_lights and is_light(kwh):
+                    continue
+                count(steps[4], end - first)
+
+                # The same home can be in the source two times. Keep the first.
+                code = hashlib.md5(kwh.tobytes()).digest()
+                if code in seen:
+                    continue
+                seen.add(code)
+                count(steps[5], end - first)
+                kwh.astype(np.float32).tofile(file)
+                gap_counts.append(gaps.sum(axis=1).astype(np.uint8))
+                keep.append((number, first, end - first))
+
+    np.save(folder / "hours_filled.npy", np.concatenate(gap_counts))
+    first_day = date.fromisoformat(PERIODS[name][0])
+    rows = [row for row, first, days in keep]
+    meters[rows].with_columns(
+        pl.Series("start_date", [first_day + timedelta(days=first)
+                                 for row, first, days in keep]),
+        pl.Series("days", [days for row, first, days in keep]),
+    ).write_csv(folder / "meters.csv")
     selection = pl.DataFrame({
-        "step": ["home meters in the source",
-                 "meters with enough measured hours",
-                 "meters with regular use",
-                 "meters that are not street lights",
-                 "meters without copies (final)"],
-        "meters": [source_meters, enough_data, regular_use, homes,
-                   len(keep)],
-    })
+        "step": steps, "meters": list(count_meters.values()),
+        "meter_days": list(count_days.values())})
     selection.write_csv(folder / "selection.csv")
     print(selection)
+
+
+def load_clean(name):
+    """Return the clean readings (all days, 24), the gap counts and the meters."""
+    folder = WORK / name
+    kwh = np.memmap(folder / "kwh.bin", dtype=np.float32, mode="r").reshape(-1, 24)
+    return (kwh, np.load(folder / "hours_filled.npy"),
+            pl.read_csv(folder / "meters.csv", try_parse_dates=True))
+
+
+def take_days(array, rows):
+    """Read the selected days. One long read is faster than many short reads."""
+    first = rows[0]
+    return np.array(array[first:rows[-1] + 1])[rows - first]
+
+
+def list_days(meters):
+    """Return the meter row and the date of each day in the clean readings."""
+    days = meters["days"].to_numpy()
+    first_row = np.cumsum(days) - days
+    row = np.repeat(np.arange(len(days)), days)
+    place = np.arange(days.sum()) - first_row[row]
+    start = meters["start_date"].to_numpy().astype("datetime64[D]")
+    return first_row, row, start[row] + place

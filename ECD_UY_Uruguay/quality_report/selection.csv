@@ -1,6 +1,7 @@
-step,meters
-home meters in the source,101316
-meters with enough measured hours,95453
-meters with regular use,82185
-meters that are not street lights,82102
-meters without copies (final),82102
+step,meters,meter_days
+homes in the source,101276,54728231
+one year or more without a long gap,99491,53848162
+enough measured hours,98948,53569959
+regular use,83297,45090680
+not a street light,83219,45047892
+no copy (final),83219,45047892

@@ -1,4 +1,4 @@
-"""Train a small convolutional network to find the meters with theft.
+"""Train a small convolutional network to find the years with theft.
 
 The network sees one year of a meter as an image: days x 24 hours.
 Example:  python train_dl.py fluvius
@@ -37,7 +37,7 @@ class TheftNet(nn.Module):
 
 
 def scale(kwh):
-    """Divide by the mean of the meter, then reduce the effect of high peaks."""
+    """Divide by the mean of the year, then reduce the effect of high peaks."""
     mean = kwh.mean(axis=(1, 2), keepdims=True)
     return torch.from_numpy(np.log1p(kwh / mean))
 

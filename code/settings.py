@@ -9,24 +9,32 @@ WORK = OUT / "work"                            # folder for temporary arrays
 FOLDERS = {"fluvius": "Fluvius_Belgium", "goiener": "GoiEner_Spain",
            "uruguay": "ECD_UY_Uruguay"}
 
+# Name of the CSV file with all meters.
+FULL_FILES = {"fluvius": "belgium", "goiener": "spain", "uruguay": "uruguay"}
+
 SEED = 2026
 HOURS = [f"h{hour:02d}" for hour in range(24)]
 
-# First day and number of days for each dataset.
+# First day and number of days of each source. We use all of them.
 PERIODS = {
     "fluvius": ("2024-01-01", 366),
-    "goiener": ("2021-06-01", 365),
-    "uruguay": ("2019-10-01", 366),
+    "goiener": ("2014-11-02", 2775),
+    "uruguay": ("2019-01-01", 700),
 }
+YEAR = 365                     # days in one year of a meter
 
-# A meter stays in the dataset only if it obeys these two rules.
+# The record of a meter is its longest part without a long gap.
+LONG_GAP = 7                   # days in sequence without a complete day
+
+# A meter stays in the dataset only if its record obeys these rules.
+MIN_DAYS = YEAR                # length of the record
 MIN_MEASURED_SHARE = 0.99      # share of hours with a measured value
 MIN_ACTIVE_DAY_SHARE = 0.90    # share of days with at least MIN_DAY_KWH
 MIN_DAY_KWH = 0.2
 
 # Theft settings.
 THEFT_RATE = 0.10              # share of meters with theft
-THEFT_DAYS = (30, 180)         # shortest and longest theft period, in days
+THEFT_DAYS = (30, 180)         # shortest and longest theft period in a year
 FACTOR = (0.2, 0.8)            # range of the reduction factor
 PEAK_HOURS = 4                 # length of the peak window
 REPLAY_DAYS = 30               # days before the theft that a replay can copy

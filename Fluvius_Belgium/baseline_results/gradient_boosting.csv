@@ -1,6 +1,6 @@
 measure,value
-training meters,1520.0
-test meters,328.0
+training years,1520.0
+test years,328.0
 ROC AUC,0.794
 average precision,0.461
 F1,0.407

@@ -1,195 +1,299 @@
 # Hourly electricity theft dataset from Spanish homes (GoiEner, synthetic labels)
 
-This dataset has hourly electricity readings from homes in Spain, most of them in the Basque Country.
-We added synthetic theft to 1,337 of the 13,371 meters.
-The source readings are real. The theft is not real.
+## Summary
+
+This dataset has the hourly electricity readings of 14,833 homes in Spain. The readings are from 4 November 2014 to 7 June 2022. Each home has a record of 1.0 to 6.6 years. The median is 3.8 years.
+We added synthetic theft to 1,483 meters (10%). There are 12 classes of theft.
+Each meter, each day and each hour has a label. The dataset also has the true readings before the theft.
+You can use the dataset to train and compare models that find electricity theft.
+
+The readings come from real homes. The theft is synthetic. We did not find or record real theft.
 
 | Item | Value |
 | --- | --- |
-| Period | 1 June 2021 to 31 May 2022 |
-| Days | 365 |
-| Meters | 13,371 |
-| Hourly readings | 117,129,960 |
-| Meters with theft | 1,337 (10.0%) |
-| Meter-days with theft | 137,408 (2.8%) |
+| First day | 4 November 2014 |
+| Last day | 7 June 2022 |
+| Meters | 14,833 |
+| Meter-days | 18,228,915 |
+| Full years of all meters together | 46,197 |
+| Hourly readings | 437,493,960 |
+| Meters with theft | 1,483 |
+| Theft periods | 4,638 |
+| Meter-days with theft | 485,204 (2.7%) |
 | Unit | kWh for each hour |
 
-## Files
+## 1. Methodology
+
+### 1.1 Source data
+
+The source is the GoiEner smart meter dataset [7, 8]. GoiEner is an energy cooperative in Spain.
+The source has the readings of 25,559 meters from November 2014 to June 2022. It has one reading for each hour. The unit is kWh.
+The source divides the readings into three files: before, during and after the COVID-19 restrictions.
+The meters belong to the customers of one cooperative. Thus, the source is not a random sample of homes in Spain.
+
+### 1.2 Part of the source that we used
+
+We used all the years in the source, from November 2014 to June 2022. We used only the homes.
+A shop or an office uses electricity in a different way. We kept only the meters with an activity code (CNAE) that starts with 98. This code is for homes.
+The source metadata has 20,794 meters with this code.
+
+We used the three processed files of the source: `imp-pre`, `imp-in` and `imp-post`. We joined the readings of each home from the three files.
+A processed file has a home only if the home has more than one year of readings in that file. Thus, 16,529 homes are in one or more of the three files.
+The source also has a file with the raw readings (`raw.tzst`). We did not use it.
+For homes with one year or more, the raw file has approximately 7% more readings than the three processed files.
+
+### 1.3 Hourly readings
+
+The source has hourly readings. Thus, we did not change the resolution.
+The source gives the end of each hour, but its documents do not say this. We found it with two tests:
+
+- The records of more than 98% of the meters start at 01:00 and not at 00:00.
+- The centre of the night use of street lights agrees with solar midnight only if the time is the end of the hour.
+
+We subtracted one hour. Thus, the column h00 has the energy from 00:00 to 01:00.
+The times are local times in Spain. The source corrected the two clock changes and marked its own estimates.
+We removed all the estimates of the source. We then filled these hours with the rule below.
+
+### 1.4 Selection of meters
+
+We used these rules in this sequence:
+
+- **Length:** a long gap has seven or more days in sequence without a complete day. The record of a meter is its longest part without a long gap. We kept a meter if its record has 365 days or more.
+- **Measured hours:** we kept a meter if 99% or more of the hours in its record were measured.
+- **Regular use:** we kept a meter if it used 0.2 kWh or more on 90% or more of the days. This rule removes empty homes.
+- **Street lights:** some street lights have the activity code of a home. We removed a meter if it used no energy from 11:00 to 15:00 on more than 90% of the days.
+- **Copies:** if two meters had the same readings for the full record, we kept only the first meter. We found no such meters in this source.
+
+| Step | Meters | Meter-days |
+| --- | --- | --- |
+| Homes in the three files | 16,529 | 20,195,508 |
+| After the rule for the length | 16,502 | 20,141,110 |
+| After the rule for measured hours | 16,330 | 19,924,048 |
+| After the rule for regular use | 14,839 | 18,234,014 |
+| After the rule for street lights | 14,833 | 18,228,915 |
+| After the rule for copies (final) | 14,833 | 18,228,915 |
+
+### 1.5 Empty hours
+
+In the records that we kept, 0.12% of the hours had no measured value. We filled each empty hour with a value from the same meter.
+We used the same hour and the same weekday of the nearest week with a value.
+The column `hours_filled` gives the number of filled hours for each day.
+Approximately 71% of the filled hours are from June to September 2017. Approximately 17% are on the days with a clock change.
+We then rounded all readings to 0.001 kWh.
+
+### 1.6 Selection of theft meters
+
+1. We selected 10% of the meters at random.
+2. We gave each selected meter one theft class. The 12 classes have equal shares.
+3. We divided the record of each selected meter into years of 365 days. The last year also has the remaining days.
+4. We put one theft period in each year. The length is a random number from 30 to 180 days. The start day is random, but it is not in the first 30 days of the year.
+5. We did not change the readings outside the theft periods.
+
+A meter keeps the same theft class in all its years. Each theft period has its own length, start day and parameters.
+
+### 1.7 Theft classes
+
+The symbols are:
+
+- x(t) is the true reading in hour t. The hour t goes from 0 to 23.
+- y(t) is the reported reading in hour t.
+- mean(x) and max(x) are the mean and the maximum of the 24 true readings of the day.
+- a is a reduction factor. It is a random number from 0.2 to 0.8. Each theft period has one value.
+- a(t) is a reduction factor with a new random value for each hour.
+- W is the peak window. It has four hours in sequence. These are the hours with the highest mean use of the meter in the theft period.
+
+We used these equations for each day of the theft period:
+
+| Class | Name | Equation | Basis |
+| --- | --- | --- | --- |
+| 1 | Constant reduction | y(t) = a x(t) | [1], [2] |
+| 2 | Zero reading in the peak window | y(t) = 0 in W | [2] |
+| 3 | Random reduction each hour | y(t) = a(t) x(t) | [2], [3] |
+| 4 | Reduction in the peak window | y(t) = a x(t) in W | Adapted from [3] |
+| 5 | Random share of the daily mean | y(t) = a(t) mean(x) | [2], [3] |
+| 6 | Upper limit | y(t) = min(x(t), a max(x)) | Adapted from [2] |
+| 7 | Constant subtraction | y(t) = max(x(t) - a mean(x), 0) | Adapted from [2] |
+| 8 | Growing reduction in the day | y(t) = (1 - (1 - a) t / 23) x(t) | This work |
+| 9 | Daily mean | y(t) = mean(x) | [3] |
+| 10 | Reversed day | y(t) = x(23 - t) | [3] |
+| 11 | Peak energy moved to other hours | y(t) = a x(t) in W. The other 20 hours get equal parts of the removed energy | This work |
+| 12 | Replay of a low day | y(t) = reading in hour t of the lowest day in the 30 days before the theft | This work |
+
+We rounded the result to 0.001 kWh.
+In classes 2 and 4, the readings outside W do not change.
+In class 12, we did not use a day with less than 0.2 kWh as the lowest day. If the true day used less energy than the copied day, we kept the true day.
+Classes 1 to 8 and class 12 decrease the reported energy.
+Classes 9, 10 and 11 keep the daily energy. They decrease the bill only if the price changes during the day.
+
+### 1.8 Labels
+
+- The hourly label is 1 if the theft changed the reading of that hour.
+- The daily label is 1 if the theft changed one or more readings of that day.
+- The class label is 0 for a normal day. It is 1 to 12 for a day with theft.
+
+Some days in a theft period have no changed reading. For example, a day with no use stays the same. The label of such a day is 0.
+
+### 1.9 Data splits
+
+We divided the meters at random: 70% for training, 15% for validation and 15% for the test.
+We did this for each class. Thus, each split has all 12 classes.
+A meter is in one split only.
+
+### 1.10 Quality control
+
+A separate script read the CSV files again and compared them with the clean source readings. It did 13 checks:
+
+1. No row is missing or repeated.
+2. No reading is empty.
+3. No reading changed outside a theft period.
+4. The hourly labels are correct.
+5. The daily labels are correct.
+6. The class labels are correct.
+7. The numbers of filled hours are correct.
+8. Each meter is in the correct split.
+9. The file with all meters has the same readings as the split files.
+10. No two meters have the same true readings.
+11. Each theft agrees with the equation of its class.
+12. Each theft period has the correct place and length. Each theft meter has one theft period in each year.
+13. Each class has one or more meters.
+
+The result was zero failures. The file `quality_report/checks.csv` gives the results.
+
+The table shows the number of theft meters and the median effect of each class.
+Energy loss is the energy that the meter did not report, as a percentage of the true energy.
+Profile change is the sum of the absolute hourly changes, as a percentage of the true energy.
+
+| Class | Training | Validation | Test | Energy loss (%) | Profile change (%) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 87 | 18 | 19 | 49.44 | 49.44 |
+| 2 | 87 | 18 | 19 | 26.14 | 26.14 |
+| 3 | 87 | 18 | 19 | 49.99 | 49.99 |
+| 4 | 87 | 18 | 19 | 13.28 | 13.28 |
+| 5 | 87 | 18 | 19 | 49.99 | 64.93 |
+| 6 | 87 | 18 | 19 | 19.15 | 19.15 |
+| 7 | 87 | 18 | 19 | 42.63 | 42.63 |
+| 8 | 86 | 19 | 18 | 28.65 | 28.65 |
+| 9 | 86 | 19 | 18 | 0.0 | 65.0 |
+| 10 | 86 | 19 | 18 | 0.0 | 88.79 |
+| 11 | 86 | 19 | 18 | 0.0 | 27.04 |
+| 12 | 86 | 19 | 18 | 49.09 | 63.67 |
+
+### 1.11 Baseline models
+
+We trained two models to show that the data is ready for use. One example is one full year (365 days) of one meter. We did not use the remaining days.
+A year has theft if one or more of its days have theft.
+The task was to find the years with theft. All the years of a meter are in the same split.
+
+- **Gradient boosting:** the input is five numbers for each week. They describe the level and the shape of the use. The model gets them in the sequence of the weeks and in the sequence of their size.
+- **Convolutional network:** the input is an image of one year, with one row for each day and one column for each hour.
+
+We used the validation split to set the threshold. The table shows the results for the test split.
+
+| Measure | Gradient boosting | Convolutional network |
+| --- | --- | --- |
+| training years | 32,435 | 32,435 |
+| test years | 6,859 | 6,859 |
+| ROC AUC | 0.802 | 0.907 |
+| average precision | 0.581 | 0.751 |
+| F1 | 0.546 | 0.699 |
+| precision | 0.777 | 0.776 |
+| recall | 0.421 | 0.636 |
+
+We used one random seed. A different seed can change the scores by some hundredths.
+
+## 2. Data records
 
 | File | Content |
 | --- | --- |
-| data/train.csv | 70% of the meters |
-| data/validation.csv | 15% of the meters |
-| data/test.csv | 15% of the meters |
-| data/meters.csv | One row for each meter: split, label and source information |
+| data/spain.csv | All meters in one file, without splits |
+| data/train.csv | The training meters |
+| data/validation.csv | The validation meters |
+| data/test.csv | The test meters |
+| data/meters.csv | One row for each meter: first day, number of days, split, label and source information |
 | data/theft_events.csv | Class, dates and parameters of each theft |
-| data/true_readings_of_theft_days.csv | Readings before we added the theft |
-| quality_report/ | Results of the quality checks |
-| baseline_results/ | Test results of two models |
-| code/ | All the Python code |
+| data/true_readings_of_theft_days.csv | True readings of the days with theft |
+| quality_report/ | Results of the quality control |
+| baseline_results/ | Results of the two models for each class |
+| code/ | Python code |
 
-A meter is in one split only. Each split has all 12 theft classes.
+The file spain.csv has the same rows as the three split files together. Use the one file or the three split files, but not both.
+The file spain.csv has 18,228,915 rows. A spreadsheet program cannot open all the rows. Use Python, R or a database.
 
-## Columns of the train, validation and test files
-
-Each row is one day of one meter. The rows are in order of meter and date.
+Each row of these four files is one day of one meter:
 
 | Column | Meaning |
 | --- | --- |
 | meter_id | Number of the meter |
 | date | Local date |
-| h00 to h23 | Reported energy in kWh. h00 is the hour from 00:00 to 01:00 |
-| hours_filled | Number of hours that had no measured value (0 to 24) |
-| theft | 1 if theft changed one or more readings on this day |
-| theft_class | 0 for normal, 1 to 12 for the theft class |
-| y00 to y23 | Hourly label. 1 if theft changed the reading of this hour |
+| h00 to h23 | Reported energy in kWh. The column h00 is the hour from 00:00 to 01:00 |
+| hours_filled | Number of filled hours, from 0 to 24 |
+| theft | Daily label |
+| theft_class | Class label, from 0 to 12 |
+| y00 to y23 | Hourly labels |
 
-There are no empty cells. Use h00 to h23 as the model input.
-Do not use meter_id, hours_filled, the labels or the theft files as model input.
-
-Other columns in meters.csv:
+The rows are in the sequence of meter and date. Each meter has all its days, from its first day to its last day.
+The file meters.csv also has these columns:
 
 | Column | Meaning |
 | --- | --- |
-| source_id | meter code in the GoiEner files |
-| tariff | access tariff in the source |
-| contract_power_kw | contract power P1 |
+| start_date | First day of the record |
+| days | Number of days in the record |
+| source_id | Code of the meter in the GoiEner files |
+| tariff | Access tariff in the source |
+| contract_power_kw | Contract power P1 in kW |
 
-## How to load the data
+## 3. Use of the data
+
+Use only the columns h00 to h23 as the input of a model.
+Do not use meter_id, hours_filled, the labels or the theft files as input. They can show the answer.
+If you use spain.csv, keep all the years of a meter in the same split. The column `split` in meters.csv gives our split.
+Pandas needs approximately 7.7 GB of memory for spain.csv. If your computer has less memory, start with validation.csv or read the file in parts.
 
 ```python
 import pandas as pd
 
-train = pd.read_csv("data/train.csv")
+data = pd.read_csv("data/spain.csv")
 hours = [f"h{hour:02d}" for hour in range(24)]
 
 # Machine learning: one row for each day
-x = train[hours]
-y = train["theft"]
+x_day = data[hours]
+y_day = data["theft"]
 
-# Deep learning: one array (meters, days, 24)
-x = train[hours].to_numpy("float32").reshape(-1, 365, 24)
-y = train["theft"].to_numpy().reshape(-1, 365).max(axis=1)
+# Deep learning: one array (years, 365, 24), with full years only
+day = data.groupby("meter_id").cumcount()
+days = data.groupby("meter_id")["date"].transform("size")
+full = data[day < days // 365 * 365]
+x_year = full[hours].to_numpy("float32").reshape(-1, 365, 24)
+y_year = full["theft"].to_numpy().reshape(-1, 365).max(axis=1)
 ```
 
-## How we made the hourly readings
+## 4. Limits
 
-- Source resolution: 1 hour. We do not change the resolution.
-- An hour is measured only if all its source readings are present and valid.
-- The times are the local times of the source. The source corrected the two clock changes and marks its own estimates. We remove these estimates and fill the hours again with our rule.
-- We keep the meters with a CNAE activity code that starts with 98 (homes). Some street lights also have this code. We remove them with the rule below. The meters are customers of one energy cooperative.
-- We keep a meter if 99% or more of its hours are measured.
-- We keep a meter if it used 0.2 kWh or more on 90% or more of the days. This rule removes empty homes.
-- We fill an empty hour with the same hour and weekday of the nearest week. Most of the filled hours are on the two days with a clock change.
-- A meter is a street light if it uses no energy from 11:00 to 15:00 on more than 90% of the days. We remove it.
-- If two meters have the same readings for the full year, we keep the first one.
-- We round all readings to 0.001 kWh.
+- The theft is synthetic. A good result on this dataset does not show that a model can find real theft.
+- Some homes in the source could have real theft. We do not know this. Their label is 0.
+- We selected the theft rate of 10%, the equal shares and the theft length. These values do not show how frequent real theft is.
+- One theft period in each year is also our design. Real theft can continue for more than one year.
+- We found no published source for a theft length of 30 to 180 days. One study used 7, 15 and 30 days [4].
+- Classes 8, 11 and 12 are designs of this work. Give the results for each class separately.
+- The selection rules remove homes with low use and homes with many empty hours.
+- The readings include the COVID-19 pandemic. The pandemic can change the use of electricity.
+- The homes have records with different lengths and dates. Compare models on the same meters and years.
+- The meters 9479 and 12768 have the same readings on 35 days in 2018. This error is in the source.
 
-| Step | Meters |
-| --- | --- |
-| home meters in the source | 14567 |
-| meters with enough measured hours | 14429 |
-| meters with regular use | 13377 |
-| meters that are not street lights | 13371 |
-| meters without copies (final) | 13371 |
+## 5. Related datasets
 
-## How we added the theft
+- The SGCC dataset has daily readings for 1,035 days [5]. Its labels come from the electricity company. It does not give the type or the dates of the theft.
+- The TDD2022 dataset has hourly readings and six types of synthetic theft [6]. It has 16 types of consumer.
+- A study in 2026 looked for open hourly data with theft that inspectors confirmed. It found no such dataset [4].
 
-1. We select 10% of the meters at random. The 12 classes have equal shares.
-2. Each selected meter has one theft period of 30 to 180 days.
-3. The theft period starts on a random day after the first 30 days.
-4. The reduction factor a is a random number from 0.2 to 0.8.
-5. All other days keep the true readings.
+## 6. Code
 
-In the table, x is the true reading and y is the reported reading.
-The peak window has the 4 hours in sequence with the highest mean use of the meter in the theft period.
+You do not need the source files to train the models.
+To make the dataset again, do these steps with Python 3.12:
 
-| Class | Name | Rule for each day | Reference |
-| --- | --- | --- | --- |
-| 1 | Constant reduction | y = a x | [1], [2] |
-| 2 | Zero reading in the peak window | y = 0 in the window | [2] |
-| 3 | Random reduction each hour | y = a(t) x, new a for each hour | [2], [3] |
-| 4 | Reduction in the peak window | y = a x in the window | Based on [3] |
-| 5 | Random share of the daily mean | y = a(t) mean(x) | [2], [3] |
-| 6 | Upper limit | y = min(x, a max(x)) | Based on [2] |
-| 7 | Constant subtraction | y = max(x - a mean(x), 0) | Based on [2] |
-| 8 | Growing reduction in the day | The factor goes from 1 at 00:00 to a at 23:00 | Design of this dataset |
-| 9 | Daily mean | y = mean(x) | [3] |
-| 10 | Reversed day | y(t) = x(23 - t) | [3] |
-| 11 | Peak energy moved to other hours | y = a x in the window. The other 20 hours get the rest | Design of this dataset |
-| 12 | Replay of a low day | y = lowest day of the 30 days before the theft. The true day stays if it is lower | Design of this dataset |
-
-Classes 9, 10 and 11 do not change the daily energy. They lower the bill only if the price changes during the day.
-
-| Class | Train | Validation | Test | Energy loss, median % | Profile change, median % |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 78 | 17 | 17 | 46.84 | 46.84 |
-| 2 | 78 | 17 | 17 | 25.75 | 25.75 |
-| 3 | 78 | 17 | 17 | 50.07 | 50.07 |
-| 4 | 78 | 17 | 17 | 12.36 | 12.36 |
-| 5 | 78 | 17 | 17 | 50.03 | 65.29 |
-| 6 | 78 | 16 | 17 | 16.83 | 16.83 |
-| 7 | 78 | 16 | 17 | 43.12 | 43.12 |
-| 8 | 78 | 16 | 17 | 26.4 | 26.4 |
-| 9 | 78 | 16 | 17 | 0.0 | 63.68 |
-| 10 | 78 | 16 | 17 | 0.0 | 90.11 |
-| 11 | 78 | 16 | 17 | 0.0 | 25.13 |
-| 12 | 78 | 16 | 17 | 48.99 | 64.06 |
-
-Energy loss is the part of the energy that the meter did not report.
-Profile change is the sum of all hourly changes divided by the true energy.
-
-## Quality checks
-
-`check_dataset.py` reads the CSV files again and compares them with the source readings.
-All checks have zero failures. The checks include:
-
-- Each theft agrees with the equation of its class.
-- No reading changed outside a theft period.
-- The hourly, daily and class labels are correct.
-- No row is missing or repeated, and no cell is empty.
-- No meter is in two splits, and no two meters have the same true readings.
-
-The file quality_report/filled_hours.csv compares the theft rate of meters with few and many filled hours.
-
-## Baseline results
-
-The task is to find the meters with theft from one year of readings.
-We set the threshold on the validation split. The table shows the test split.
-
-
-| Measure | Gradient boosting | Convolutional network |
-| --- | --- | --- |
-| training meters | 9360 | 9360 |
-| test meters | 2009 | 2009 |
-| ROC AUC | 0.811 | 0.865 |
-| average precision | 0.623 | 0.638 |
-| F1 | 0.591 | 0.553 |
-| precision | 0.936 | 0.754 |
-| recall | 0.431 | 0.436 |
-
-These models are simple. They show that the data can train a model. They are not the best possible result.
-The scores come from one random choice of theft meters. A different seed can change them by several hundredths.
-
-## Limits
-
-- The labels are synthetic. A good result here does not prove that a model finds real theft.
-- We do not know if some source meters had real theft. Their label is 0.
-- The theft rate of 10%, the equal class shares and the length of the theft are our choices. They do not measure real theft.
-- We found no published source that gives 30 to 180 days as the usual length of theft. A recent study [4] used 7, 15 and 30 days.
-- Classes 8, 11 and 12 do not come from a published equation. Report the results of each class separately.
-- The theft is simulated on the hourly values. It does not simulate the electrical fault or the meter software.
-- The rules for selection of meters remove homes with very low use.
-
-## How to run the code
-
-To train the models, you do not need the source files.
-To make the dataset again, download the source files. Then set RAW in settings.py to their folder.
-The code uses these files in RAW:
-
-- `GoiEner (Spain)/`: `imp-post.tzst` and `metadata.csv`
-
-Run these commands in the code folder (Python 3.12). The command make_dataset.py replaces the files in the data folder.
+1. Get the source files. The code uses `GoiEner (Spain)/`: `imp-pre.tzst`, `imp-in.tzst`, `imp-post.tzst` and `metadata.csv`.
+2. Set `RAW` in `settings.py` to the folder of the source files.
+3. Run these commands in the code folder:
 
 ```
 pip install -r requirements.txt
@@ -201,26 +305,28 @@ python train_ml.py goiener
 python train_dl.py goiener --epochs 15
 ```
 
-You can change the theft rate and the class shares:
+CAUTION: The command `make_dataset.py` replaces the files in the data folder.
+
+The random seed is 2026. You can change the theft rate and the class shares:
 
 ```
 python make_dataset.py goiener --rate 0.05 --mix weighted --out ../my_variant
 ```
 
-The paths and all settings are in settings.py. The random seed is 2026.
+## 7. Licence
 
-## Related datasets
+The Zenodo record of the source has two different licence statements. The licence field shows CC BY 4.0. The description shows CC BY-SA. The two licences let a user change the data and distribute it again. The user must cite the source and show the changes. CC BY-SA also tells the user to keep the same licence. Ask GoiEner which licence is correct.
+We selected meters, made hourly readings, filled empty hours, rounded the values and added synthetic theft.
+If the source has the licence CC BY-SA, this dataset must have the same licence. If not, our labels and text have the licence CC BY 4.0. The code has the MIT licence.
 
-- SGCC has daily readings of 1,035 days and labels from the utility, but no type or date of theft [5].
-- TDD2022 has hourly readings, synthetic theft and six theft types, but only 16 types of consumer [6].
-- A 2026 study searched for open hourly data with theft that inspectors confirmed. It found none [4].
+## 8. Open points
 
-## Source and licence
+Close these points before you publish the dataset. Then remove this section.
 
-- GoiEner smart meters data, 2022. [doi.org/10.5281/zenodo.7362094](https://doi.org/10.5281/zenodo.7362094). Paper: Quesada et al., Scientific Data, 2024, [doi.org/10.1038/s41597-023-02846-0](https://doi.org/10.1038/s41597-023-02846-0).
-- The source has the licence CC BY 4.0. It permits changes and redistribution. You must cite the source and state the changes.
-- Changes to the source: selection of meters, hourly readings, filled gaps, rounding and synthetic theft.
-- Our labels and text have the licence CC BY 4.0. The code has the MIT licence.
+- Names of the authors and their institution.
+- Title of the paper that lists the 12 theft classes.
+- Theft length: get a source for 30 to 180 days, or select a different length.
+- Licence: ask GoiEner if the source has the licence CC BY 4.0 or CC BY-SA.
 
 ## References
 
@@ -230,3 +336,5 @@ The paths and all settings are in settings.py. The random seed is 2026.
 4. Duarte, García Sierra, Rosero García. Interpretable evidence fusion for controlled fraud-episode screening in advanced metering infrastructure. Processes, 2026. [doi.org/10.3390/pr14182904](https://doi.org/10.3390/pr14182904)
 5. Zheng, Yang, Niu, Dai, Zhou. Wide and deep convolutional neural networks for electricity-theft detection to secure smart grids. IEEE Transactions on Industrial Informatics, 2018. [doi.org/10.1109/TII.2017.2785963](https://doi.org/10.1109/TII.2017.2785963)
 6. Zidi, Mihoub, Mian Qaisar, Krichen, Abu Al-Haija. Theft detection dataset for benchmarking and machine learning based classification in a smart grid environment. Journal of King Saud University - Computer and Information Sciences, 2023. [doi.org/10.1016/j.jksuci.2022.05.007](https://doi.org/10.1016/j.jksuci.2022.05.007)
+7. GoiEner smart meters data, 2022. [doi.org/10.5281/zenodo.7362094](https://doi.org/10.5281/zenodo.7362094)
+8. Quesada, Astigarraga, Merveille, Borges. An electricity smart meter dataset of Spanish households: insights into consumption patterns. Scientific Data, 2024. [doi.org/10.1038/s41597-023-02846-0](https://doi.org/10.1038/s41597-023-02846-0)

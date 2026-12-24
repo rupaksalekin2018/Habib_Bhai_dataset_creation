@@ -1,8 +1,14 @@
 item,value
-meters,13371.0
-days,365.0
-hourly readings,117129960.0
-theft meters,1337.0
-theft meters percent,9.999
-theft days,137408.0
-theft days percent,2.815
+meters,14833.0
+theft meters,1483.0
+theft meters percent,9.998
+shortest record in days,365.0
+median record in days,1384.0
+longest record in days,2400.0
+full years of all meters,46197.0
+meter-days,18228915.0
+hourly readings,437493960.0
+filled hours percent,0.1218
+theft periods,4638.0
+theft days,485204.0
+theft days percent,2.662

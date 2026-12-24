@@ -1,5 +1,6 @@
-step,meters
-home meters in the source,2400
-meters with enough measured hours,2400
-meters with regular use,2199
-meters without copies (final),2166
+step,meters,meter_days
+homes in the source,2400,878400
+one year or more without a long gap,2400,878400
+enough measured hours,2400,878400
+regular use,2199,804834
+no copy (final),2166,792756

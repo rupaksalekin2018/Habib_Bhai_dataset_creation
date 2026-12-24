@@ -1,5 +1,6 @@
-"""Train a gradient boosting model to find the meters with theft.
+"""Train a gradient boosting model to find the years with theft.
 
+One example is one year of one meter.
 Example:  python train_ml.py fluvius
 """
 
@@ -14,7 +15,7 @@ from settings import FOLDERS, SEED, dataset_folder
 
 
 def make_features(kwh):
-    """Describe each week of a meter with five numbers, then sort the weeks."""
+    """Describe each week of a year with five numbers, then sort the weeks."""
     weeks = kwh.shape[1] // 7
     x = kwh[:, :weeks * 7].reshape(len(kwh), weeks, 7, 24)
     mean_day = x.mean(axis=2)

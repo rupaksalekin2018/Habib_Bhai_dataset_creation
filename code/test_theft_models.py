@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from common import fill_gaps, first_copies, is_light
-from make_dataset import choose_classes, choose_splits
+from common import fill_gaps, is_light, longest_part
+from make_dataset import add_theft, choose_classes, choose_splits, split_years
 from theft_models import apply_theft, peak_start
 
 
@@ -64,20 +64,41 @@ def test_class_counts_and_splits():
 
 
 def test_gap_uses_the_same_hour_of_the_nearest_week():
-    x = np.arange(28 * 24, dtype=np.float32).reshape(1, 28, 24)
-    x[0, 10, 5] = np.nan
-    assert fill_gaps(x)[0, 10, 5] == x[0, 3, 5]
-
-
-def test_copies_of_a_meter_are_found():
-    block = np.arange(3 * 7 * 24, dtype=np.float32).reshape(3, 7, 24)
-    block[2] = block[0]
-    seen = set()
-    assert list(first_copies(block, seen)) == [True, True, False]
-    assert not first_copies(block, seen).any()
+    x = np.arange(28 * 24, dtype=np.float32).reshape(28, 24)
+    x[10, 5] = np.nan
+    assert fill_gaps(x)[10, 5] == x[3, 5]
 
 
 def test_street_lights_are_found():
-    block = np.ones((2, 30, 24), dtype=np.float32)
-    block[1, :, 8:18] = 0
-    assert list(is_light(block)) == [False, True]
+    light = np.ones((30, 24), dtype=np.float32)
+    light[:, 8:18] = 0
+    assert is_light(light)
+    assert not is_light(np.ones((30, 24), dtype=np.float32))
+
+
+def test_record_is_the_longest_part_without_a_long_gap():
+    kwh = np.ones((100, 24), dtype=np.float32)
+    kwh[0, 3] = np.nan           # the first day is not complete
+    kwh[20:27] = np.nan          # a long gap of seven days
+    kwh[50:56] = np.nan          # a short gap of six days
+    assert longest_part(kwh) == (27, 100)
+    assert longest_part(kwh[:50]) == (27, 50)
+    assert longest_part(np.full((9, 24), np.nan)) == (0, 0)
+
+
+def test_last_year_has_the_remaining_days():
+    assert split_years(366) == [(0, 366)]
+    assert split_years(800) == [(0, 365), (365, 800)]
+
+
+def test_each_year_has_one_theft_period():
+    rng = np.random.default_rng(4)
+    days = np.array([400, 1000])
+    kwh = np.round(rng.gamma(2, 0.2, size=(1400, 24)), 3).astype(np.float32)
+    reported = kwh.copy()
+    events = add_theft(kwh, reported, np.array([0, 400]), days, np.array([0, 1]), rng)
+    assert [event["row"] for event in events] == [1, 1]
+    assert (reported[:400] == kwh[:400]).all()
+    assert 430 <= events[0]["first_day"] < 765 <= events[1]["first_day"] - 30
+    changed = (reported != kwh).any(axis=1).sum()
+    assert changed == sum(event["days"] for event in events)
