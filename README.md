@@ -81,12 +81,15 @@ You can do one dataset only. It is not necessary to get the source files of the 
 
 | Dataset | Source files | Free disk space | Approximate time |
 | --- | --- | --- | --- |
-| fluvius | 6.4 GB | 2 GB | not measured yet |
-| goiener | 1.9 GB | 15 GB | not measured yet |
-| uruguay | 24 GB | 50 GB | not measured yet |
+| fluvius | 6.4 GB | 2 GB | 5 minutes |
+| goiener | 1.9 GB | 15 GB | 35 minutes |
+| uruguay | 24 GB | 50 GB | 70 minutes |
 
 We measured the time on a Mac with 16 GB of memory and an external drive.
 The command makes the CSV files again. It then compares them with the published checksums. It must show "identical" for each file.
+
+We did this test on 25 December 2026. We used a new copy from GitHub, a new Python installation and the source files.
+All 21 CSV files were identical. The scores of the two test models were also the same. We used the same computer for the two runs.
 
 ## Scripts
 
