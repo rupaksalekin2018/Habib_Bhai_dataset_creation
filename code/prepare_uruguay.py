@@ -106,6 +106,10 @@ def main():
     clean_and_save("uruguay", join_months(meters["meter_id"].to_numpy()), meters,
                    remove_lights=True)
 
+    # Delete the temporary files of the months.
+    for path in (WORK / "uruguay").glob("20*_*.npy"):
+        path.unlink()
+
 
 if __name__ == "__main__":
     main()

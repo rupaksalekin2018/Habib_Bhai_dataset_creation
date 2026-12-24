@@ -58,8 +58,10 @@ def clean_and_save(name, blocks, meters, remove_lights=False):
     folder = WORK / name
     folder.mkdir(parents=True, exist_ok=True)
     steps = ["homes in the source", "one year or more without a long gap",
-             "enough measured hours", "regular use", "not a street light",
-             "no copy (final)"]
+             "enough measured hours", "regular use"]
+    if remove_lights:
+        steps.append("not a street light")
+    steps.append("no copy (final)")
     count_meters = dict.fromkeys(steps, 0)
     count_days = dict.fromkeys(steps, 0)
 
@@ -91,16 +93,17 @@ def clean_and_save(name, blocks, meters, remove_lights=False):
                 if active_days.mean() < MIN_ACTIVE_DAY_SHARE:
                     continue
                 count(steps[3], end - first)
-                if remove_lights and is_light(kwh):
-                    continue
-                count(steps[4], end - first)
+                if remove_lights:
+                    if is_light(kwh):
+                        continue
+                    count("not a street light", end - first)
 
                 # The same home can be in the source two times. Keep the first.
                 code = hashlib.md5(kwh.tobytes()).digest()
                 if code in seen:
                     continue
                 seen.add(code)
-                count(steps[5], end - first)
+                count(steps[-1], end - first)
                 kwh.astype(np.float32).tofile(file)
                 gap_counts.append(gaps.sum(axis=1).astype(np.uint8))
                 keep.append((number, first, end - first))

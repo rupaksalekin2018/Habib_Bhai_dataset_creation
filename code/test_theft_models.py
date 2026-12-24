@@ -4,7 +4,9 @@ import numpy as np
 import pytest
 
 from common import fill_gaps, is_light, longest_part
-from make_dataset import add_theft, choose_classes, choose_splits, split_years
+from make_dataset import (add_theft, choose_classes, choose_splits, has_effect,
+                          possible_starts, split_years)
+from settings import THEFT_DAYS
 from theft_models import apply_theft, peak_start
 
 
@@ -91,6 +93,24 @@ def test_last_year_has_the_remaining_days():
     assert split_years(800) == [(0, 365), (365, 800)]
 
 
+def test_theft_starts_only_when_the_home_has_regular_use():
+    kwh = np.ones((365, 24))
+    kwh[100:200] = 0             # the home is empty for 100 days
+    starts = possible_starts(kwh, 7)
+    assert starts[0] == 30 and starts[-1] == 358
+    assert not np.isin(np.arange(94, 227), starts).any()
+
+
+def test_a_theft_without_effect_is_found():
+    true = np.ones((10, 24), dtype=np.float32)
+    assert has_effect(true, true * 0.5)
+    assert not has_effect(true, true)
+    assert not has_effect(true, true * 0.995)        # too little energy
+    few_days = true.copy()
+    few_days[:4] = 0
+    assert not has_effect(true, few_days)            # too few days
+
+
 def test_each_year_has_one_theft_period():
     rng = np.random.default_rng(4)
     days = np.array([400, 1000])
@@ -100,5 +120,6 @@ def test_each_year_has_one_theft_period():
     assert [event["row"] for event in events] == [1, 1]
     assert (reported[:400] == kwh[:400]).all()
     assert 430 <= events[0]["first_day"] < 765 <= events[1]["first_day"] - 30
+    assert all(event["days"] in THEFT_DAYS for event in events)
     changed = (reported != kwh).any(axis=1).sum()
     assert changed == sum(event["days"] for event in events)

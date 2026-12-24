@@ -11,8 +11,9 @@ import numpy as np
 import polars as pl
 
 from common import list_days, load_clean, take_days
-from settings import (FACTOR, FOLDERS, FULL_FILES, HOURS, MIN_DAY_KWH,
-                      REPLAY_DAYS, SEED, SPLITS, THEFT_DAYS, THEFT_RATE, WORK,
+from settings import (FACTOR, FOLDERS, FULL_FILES, HOURS, MIN_ACTIVE_DAY_SHARE,
+                      MIN_CHANGE, MIN_CHANGED_DAY_SHARE, MIN_DAY_KWH, REPLAY_DAYS,
+                      SEED, SPLITS, THEFT_DAYS, THEFT_DAYS_SHARE, THEFT_RATE, WORK,
                       YEAR, dataset_folder)
 from theft_models import CLASS_NAMES, apply_theft, peak_start
 
@@ -64,6 +65,28 @@ def split_years(days):
     return [(YEAR * number, end) for number, end in enumerate(ends)]
 
 
+def possible_starts(kwh, length):
+    """Return the days of one year on which a theft period can start.
+
+    The home must have regular use in the 30 days before the theft and in the
+    theft period. A theft from an empty home has no effect.
+    """
+    active = kwh.sum(axis=1) >= MIN_DAY_KWH
+    count = np.concatenate([[0], np.cumsum(active)])
+    start = np.arange(REPLAY_DAYS, len(kwh) - length + 1)
+    before = (count[start] - count[start - REPLAY_DAYS]) / REPLAY_DAYS
+    during = (count[start + length] - count[start]) / length
+    return start[(before >= MIN_ACTIVE_DAY_SHARE) & (during >= MIN_ACTIVE_DAY_SHARE)]
+
+
+def has_effect(true, false):
+    """Tell if a theft changes sufficient days and sufficient energy."""
+    changed = np.abs(true.astype(np.float64) - false)
+    changed_days = (changed > 0.0005).any(axis=1).mean()
+    return (changed_days >= MIN_CHANGED_DAY_SHARE
+            and changed.sum() >= MIN_CHANGE * true.sum(dtype=np.float64))
+
+
 def add_theft(kwh, reported, first_row, days, classes, rng):
     """Put the theft in reported and return one record for each theft period.
 
@@ -74,16 +97,22 @@ def add_theft(kwh, reported, first_row, days, classes, rng):
     for meter in np.nonzero(classes)[0]:
         theft_class = int(classes[meter])
         for year_start, year_end in split_years(int(days[meter])):
-            length = int(rng.integers(THEFT_DAYS[0], THEFT_DAYS[1] + 1))
-            latest = year_end - year_start - length
-            first = int(first_row[meter] + year_start
-                        + rng.integers(REPLAY_DAYS, latest + 1))
-            factor = round(float(rng.uniform(*FACTOR)), 3)
-            true = kwh[first:first + length]
-            start = peak_start(true)
-            old_day = lowest_day(kwh[first - REPLAY_DAYS:first])
-            reported[first:first + length] = apply_theft(
-                true, theft_class, factor, start, old_day, rng)
+            length = int(rng.choice(THEFT_DAYS, p=THEFT_DAYS_SHARE))
+            year_row = first_row[meter] + year_start
+            year = np.array(kwh[year_row:first_row[meter] + year_end])
+            starts = possible_starts(year, length)
+            while True:
+                first_in_year = rng.choice(starts)
+                first = int(year_row + first_in_year)
+                factor = round(float(rng.uniform(*FACTOR)), 3)
+                true = kwh[first:first + length]
+                start = peak_start(true)
+                old_day = lowest_day(kwh[first - REPLAY_DAYS:first])
+                false = apply_theft(true, theft_class, factor, start, old_day, rng)
+                if has_effect(true, false):
+                    break
+                starts = starts[starts != first_in_year]     # try a different day
+            reported[first:first + length] = false
             events.append({
                 "row": meter, "theft_class": theft_class,
                 "class_name": CLASS_NAMES[theft_class],
@@ -175,6 +204,8 @@ def main():
         pl.Series("theft", (classes > 0).astype(int)),
         pl.Series("theft_class", classes),
     ).write_csv(data / "meters.csv")
+    del reported
+    copy.unlink()
     print(options.name, len(ids), "meters,", int((classes > 0).sum()), "with theft,",
           len(events), "theft periods")
 

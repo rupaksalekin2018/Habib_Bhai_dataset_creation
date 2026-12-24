@@ -1,6 +1,6 @@
-"""Train a gradient boosting model to find the years with theft.
+"""Train a gradient boosting model to find the weeks with theft.
 
-One example is one year of one meter.
+One example is one week of one meter.
 Example:  python train_ml.py fluvius
 """
 
@@ -9,44 +9,48 @@ import argparse
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-from load_data import load_split
+from load_data import WEEKS, load_split
 from results import save_results
-from settings import FOLDERS, SEED, dataset_folder
+from settings import FOLDERS, SEED, TRAIN_METERS, dataset_folder
+
+SMALL = 1e-3                   # kWh. It prevents a division by zero.
 
 
 def make_features(kwh):
-    """Describe each week of a year with five numbers, then sort the weeks."""
-    weeks = kwh.shape[1] // 7
-    x = kwh[:, :weeks * 7].reshape(len(kwh), weeks, 7, 24)
-    mean_day = x.mean(axis=2)
-    mean = mean_day.mean(axis=2)
-    small = 1e-6
-    weekly = np.stack([
-        mean / (np.median(mean, axis=1, keepdims=True) + small),
-        mean_day.max(axis=2) / (mean + small),
-        mean_day.min(axis=2) / (mean + small),
-        (x == 0).mean(axis=(2, 3)),
-        x.std(axis=2).mean(axis=2) / (mean + small),
+    """Compare each week with the usual week of the same meter and year."""
+    x = kwh.reshape(len(kwh), WEEKS, 7, 24)
+    profile = x.mean(axis=2)                                    # mean day
+    usual = np.median(profile, axis=1, keepdims=True)           # usual mean day
+    mean = profile.mean(axis=2, keepdims=True)
+    usual_mean = usual.mean(axis=2, keepdims=True)
+    spread = x.std(axis=2).mean(axis=2, keepdims=True)          # between the days
+    changes = np.abs(np.diff(x, axis=3)).mean(axis=(2, 3))[..., None]
+    features = np.concatenate([
+        np.log((profile + SMALL) / (usual + SMALL)),            # change of each hour
+        profile / (mean + SMALL),                               # shape of the day
+        np.log((mean + SMALL) / (usual_mean + SMALL)),
+        profile.max(axis=2, keepdims=True) / (mean + SMALL),
+        profile.min(axis=2, keepdims=True) / (mean + SMALL),
+        spread / (mean + SMALL),
+        changes / (mean + SMALL),
+        (x == 0).mean(axis=(2, 3))[..., None],
     ], axis=2)
-    in_order = weekly.reshape(len(kwh), -1)
-    sorted_weeks = np.sort(weekly, axis=1).reshape(len(kwh), -1)
-    return np.concatenate([in_order, sorted_weeks], axis=1)
+    return features.reshape(len(kwh) * WEEKS, -1)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("name", choices=FOLDERS)
-    parser.add_argument("--meters", type=int, help="largest number of training meters")
-    options = parser.parse_args()
-    folder = dataset_folder(options.name)
+    name = parser.parse_args().name
+    folder = dataset_folder(name)
 
     data = {}
     for split in ("train", "validation", "test"):
-        kwh, classes = load_split(folder, split, options.meters)
-        data[split] = make_features(kwh), classes
+        kwh, classes = load_split(folder, split, TRAIN_METERS[name])
+        data[split] = make_features(kwh), classes.reshape(-1)
 
     model = HistGradientBoostingClassifier(
-        max_iter=300, learning_rate=0.05, class_weight="balanced",
+        max_iter=300, learning_rate=0.05, l2_regularization=1.0,
         early_stopping=False, random_state=SEED)
     model.fit(data["train"][0], data["train"][1] > 0)
     scores = {split: model.predict_proba(data[split][0])[:, 1]

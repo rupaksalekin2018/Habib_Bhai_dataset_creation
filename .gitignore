@@ -8,6 +8,3 @@ work/
 .DS_Store
 __pycache__/
 .pytest_cache/
-
-# Copies of the code folder for the zip files
-/*/code/

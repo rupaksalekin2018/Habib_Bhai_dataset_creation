@@ -19,14 +19,14 @@ The readings come from real homes. The theft is synthetic. We did not find or re
 | Hourly readings | 1,081,149,408 |
 | Meters with theft | 8,322 |
 | Theft periods | 8,322 |
-| Meter-days with theft | 864,367 (1.9%) |
+| Meter-days with theft | 129,580 (0.3%) |
 | Unit | kWh for each hour |
 
 ## 1. Methodology
 
 ### 1.1 Source data
 
-The source is the total household consumption part of the ECD-UY dataset [7, 8]. UTE, the national electricity company of Uruguay, supplied the readings.
+The source is the total household consumption part of the ECD-UY dataset [8, 9]. UTE, the national electricity company of Uruguay, supplied the readings.
 The customer file of the source has 110,993 customers. The readings are from January 2019 to November 2020.
 It has one reading for each 15 minutes. The unit is kWh.
 
@@ -78,10 +78,22 @@ We then rounded all readings to 0.001 kWh.
 1. We selected 10% of the meters at random.
 2. We gave each selected meter one theft class. The 12 classes have equal shares.
 3. We divided the record of each selected meter into years of 365 days. The last year also has the remaining days.
-4. We put one theft period in each year. The length is a random number from 30 to 180 days. The start day is random, but it is not in the first 30 days of the year.
-5. We did not change the readings outside the theft periods.
+4. We put one theft period in each year. All the days of a theft period are in sequence.
+5. We selected the length of each theft period at random: 7 days (probability 0.40), 15 days (0.35) or 30 days (0.25).
+6. We selected the start day at random. Each possible start day of the year has the same probability.
+7. The theft does not start in the first 30 days of the year. The home must use 0.2 kWh or more on 90% or more of the days in the theft period. The same rule applies to the 30 days before it. Thus, no theft is in a time when the home is empty.
+8. A theft must change the readings on half or more of its days. It must also change 1% or more of the energy. If not, we selected a different start day. For example, a replay has no effect if each day of the home is the same.
+9. We did not change the readings outside the theft periods.
 
+The three lengths and their probabilities come from a study with hourly meter readings [4]. That study also used one theft period for each meter and 30 days of readings before it.
+In this dataset, each record has one year. Thus, each theft meter has one theft period, as in the study.
 A meter keeps the same theft class in all its years. Each theft period has its own length, start day and parameters.
+
+| Length (days) | Theft periods | Share (%) |
+| --- | --- | --- |
+| 7 | 3,280 | 39.41 |
+| 15 | 2,938 | 35.3 |
+| 30 | 2,104 | 25.28 |
 
 ### 1.7 Theft classes
 
@@ -98,18 +110,25 @@ We used these equations for each day of the theft period:
 
 | Class | Name | Equation | Basis |
 | --- | --- | --- | --- |
-| 1 | Constant reduction | y(t) = a x(t) | [1], [2] |
-| 2 | Zero reading in the peak window | y(t) = 0 in W | [2] |
-| 3 | Random reduction each hour | y(t) = a(t) x(t) | [2], [3] |
-| 4 | Reduction in the peak window | y(t) = a x(t) in W | Adapted from [3] |
-| 5 | Random share of the daily mean | y(t) = a(t) mean(x) | [2], [3] |
-| 6 | Upper limit | y(t) = min(x(t), a max(x)) | Adapted from [2] |
-| 7 | Constant subtraction | y(t) = max(x(t) - a mean(x), 0) | Adapted from [2] |
-| 8 | Growing reduction in the day | y(t) = (1 - (1 - a) t / 23) x(t) | This work |
-| 9 | Daily mean | y(t) = mean(x) | [3] |
-| 10 | Reversed day | y(t) = x(23 - t) | [3] |
-| 11 | Peak energy moved to other hours | y(t) = a x(t) in W. The other 20 hours get equal parts of the removed energy | This work |
-| 12 | Replay of a low day | y(t) = reading in hour t of the lowest day in the 30 days before the theft | This work |
+| 1 | Constant reduction | y(t) = a x(t) | [1], [2], [3] |
+| 2 | Zero reading in the peak window | y(t) = 0 in W | [1], [2] |
+| 3 | Random reduction each hour | y(t) = a(t) x(t) | [1], [2], [3] |
+| 4 | Reduction in the peak window | y(t) = a x(t) in W | [1] |
+| 5 | Random share of the daily mean | y(t) = a(t) mean(x) | [1], [2], [3] |
+| 6 | Upper limit | y(t) = min(x(t), a max(x)) | [1], [2] |
+| 7 | Constant subtraction | y(t) = max(x(t) - a mean(x), 0) | [1], [2] |
+| 8 | Growing reduction in the day | y(t) = (1 - (1 - a) t / 23) x(t) | Adapted from [1] |
+| 9 | Daily mean | y(t) = mean(x) | [1], [3] |
+| 10 | Reversed day | y(t) = x(23 - t) | [1], [3] |
+| 11 | Peak energy moved to other hours | y(t) = a x(t) in W. The other 20 hours get equal parts of the removed energy | [1] |
+| 12 | Replay of a low day | y(t) = reading in hour t of the lowest day in the 30 days before the theft | This work. Idea from [7] |
+
+Classes 1 to 11 are the 11 types in reference [1], in the same sequence. The sources do not give all the details. We made these decisions:
+
+- **Peak window (classes 2, 4 and 11):** the sources use a random part of the day with four hours or more. We always use the four hours with the highest use.
+- **Limit (class 6) and subtraction (class 7):** the sources use a random value. We calculate it from the maximum or the mean of the day. Thus, the value agrees with the size of the home.
+- **Growing reduction (class 8):** in the source, the reduction grows until it gets to a maximum. Our reduction grows in a straight line from hour 0 to hour 23. It starts again each day.
+- **Replay (class 12):** a survey shows that an attacker can send old readings again [7]. We found no published equation for this type. The equation is our definition.
 
 We rounded the result to 0.001 kWh.
 In classes 2 and 4, the readings outside W do not change.
@@ -145,8 +164,8 @@ A separate script read the CSV files again and compared them with the clean sour
 8. Each meter is in the correct split.
 9. The file with all meters has the same readings as the split files.
 10. No two meters have the same true readings.
-11. Each theft agrees with the equation of its class.
-12. Each theft period has the correct place and length. Each theft meter has one theft period in each year.
+11. Each theft agrees with the equation of its class and changes sufficient days and energy.
+12. Each theft period has the correct place and length, and the home has regular use. Each theft meter has one theft period in each year.
 13. Each class has one or more meters.
 
 The result was zero failures. The file `quality_report/checks.csv` gives the results.
@@ -158,39 +177,41 @@ Profile change is the sum of the absolute hourly changes, as a percentage of the
 | Class | Training | Validation | Test | Energy loss (%) | Profile change (%) |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 486 | 104 | 104 | 50.6 | 50.6 |
-| 2 | 486 | 104 | 104 | 26.6 | 26.6 |
-| 3 | 486 | 104 | 104 | 50.03 | 50.03 |
-| 4 | 486 | 104 | 104 | 12.98 | 12.98 |
-| 5 | 486 | 104 | 104 | 49.99 | 62.77 |
-| 6 | 486 | 104 | 104 | 17.07 | 17.07 |
-| 7 | 485 | 104 | 104 | 44.53 | 44.53 |
-| 8 | 485 | 104 | 104 | 29.7 | 29.7 |
-| 9 | 485 | 104 | 104 | 0.0 | 59.97 |
-| 10 | 485 | 104 | 104 | 0.0 | 84.81 |
-| 11 | 485 | 104 | 104 | 0.0 | 26.37 |
-| 12 | 485 | 104 | 104 | 41.63 | 61.99 |
+| 2 | 486 | 104 | 104 | 27.46 | 27.46 |
+| 3 | 486 | 104 | 104 | 50.04 | 50.04 |
+| 4 | 486 | 104 | 104 | 13.01 | 13.01 |
+| 5 | 486 | 104 | 104 | 50.06 | 62.54 |
+| 6 | 486 | 104 | 104 | 16.92 | 16.92 |
+| 7 | 485 | 104 | 104 | 43.11 | 43.11 |
+| 8 | 485 | 104 | 104 | 29.36 | 29.36 |
+| 9 | 485 | 104 | 104 | 0.0 | 60.59 |
+| 10 | 485 | 104 | 104 | 0.0 | 83.97 |
+| 11 | 485 | 104 | 104 | 0.0 | 28.35 |
+| 12 | 485 | 104 | 104 | 41.55 | 62.21 |
 
 ### 1.11 Baseline models
 
-We trained two models to show that the data is ready for use. One example is one full year (365 days) of one meter. We did not use the remaining days.
-A year has theft if one or more of its days have theft.
-The task was to find the years with theft. All the years of a meter are in the same split.
+We trained two models to show that the data is ready for use. One example is one week of one meter. The task was to find the weeks with theft.
+We used the first 52 weeks of each full year. A week has theft if four or more of its days have theft. Approximately 0.3% of the test weeks have theft.
+All the weeks of a meter are in the same split. The two models can use all the weeks of the same year. Thus, they examine a full year after it ends. They do not find a theft on its first day.
 
-- **Gradient boosting:** the input is five numbers for each week. They describe the level and the shape of the use. The model gets them in the sequence of the weeks and in the sequence of their size.
-- **Convolutional network:** the input is an image of one year, with one row for each day and one column for each hour.
+- **Gradient boosting:** the input is 54 numbers for each week. They compare the mean day of the week with the usual day of the same meter in the same year. They also describe the shape of the day.
+- **Convolutional network:** the input is an image of one year, with one row for each day and one column for each hour. The output is one score for each week.
 
-We used the validation split to set the threshold. The table shows the results for the test split. We used a random sample of 10,000 meters from the training split and from the test split.
+We used the validation split to set the threshold. The table shows the results for the test split. We used a random sample of 10,000 meters from each split.
 
 | Measure | Gradient boosting | Convolutional network |
 | --- | --- | --- |
-| training years | 10,000 | 10,000 |
-| test years | 10,000 | 10,000 |
-| ROC AUC | 0.759 | 0.816 |
-| average precision | 0.492 | 0.481 |
-| F1 | 0.479 | 0.459 |
-| precision | 0.737 | 0.514 |
-| recall | 0.354 | 0.414 |
+| training weeks | 520,000 | 520,000 |
+| test weeks | 520,000 | 520,000 |
+| test weeks with theft | 1,490 | 1,490 |
+| ROC AUC | 0.865 | 0.88 |
+| average precision | 0.215 | 0.189 |
+| F1 | 0.281 | 0.243 |
+| precision | 0.479 | 0.278 |
+| recall | 0.199 | 0.215 |
 
+A model that gives random scores has a ROC AUC of 0.5. Its average precision is equal to the share of weeks with theft (0.003).
 We used one random seed. A different seed can change the scores by some hundredths.
 
 ## 2. Data records
@@ -204,7 +225,7 @@ We used one random seed. A different seed can change the scores by some hundredt
 | data/meters.csv | One row for each meter: first day, number of days, split, label and source information |
 | data/theft_events.csv | Class, dates and parameters of each theft |
 | data/true_readings_of_theft_days.csv | True readings of the days with theft |
-| quality_report/ | Results of the quality control |
+| quality_report/ | Results of the quality control, and the checksums of the files |
 | baseline_results/ | Results of the two models for each class |
 | code/ | Python code |
 
@@ -250,22 +271,23 @@ hours = [f"h{hour:02d}" for hour in range(24)]
 x_day = data[hours]
 y_day = data["theft"]
 
-# Deep learning: one array (years, 365, 24), with full years only
+# Deep learning: one array (years, 364, 24) and one label for each week
 day = data.groupby("meter_id").cumcount()
 days = data.groupby("meter_id")["date"].transform("size")
-full = data[day < days // 365 * 365]
-x_year = full[hours].to_numpy("float32").reshape(-1, 365, 24)
-y_year = full["theft"].to_numpy().reshape(-1, 365).max(axis=1)
+full = data[(day < days // 365 * 365) & (day % 365 < 364)]
+x_year = full[hours].to_numpy("float32").reshape(-1, 364, 24)
+y_week = full["theft"].to_numpy().reshape(-1, 52, 7).sum(axis=2) >= 4
 ```
 
 ## 4. Limits
 
 - The theft is synthetic. A good result on this dataset does not show that a model can find real theft.
 - Some homes in the source could have real theft. We do not know this. Their label is 0.
-- We selected the theft rate of 10%, the equal shares and the theft length. These values do not show how frequent real theft is.
-- One theft period in each year is also our design. Real theft can continue for more than one year.
-- We found no published source for a theft length of 30 to 180 days. One study used 7, 15 and 30 days [4].
-- Classes 8, 11 and 12 are designs of this work. Give the results for each class separately.
+- We selected the theft rate of 10% and the equal shares of the classes. These values do not show how frequent real theft is.
+- The theft lengths come from a different synthetic study [4]. They are not measurements of real theft. Real theft can continue for months or years.
+- Only 0.3% of the days have theft. Do not use accuracy as the only measure. A model that finds no theft has an accuracy of more than 99%.
+- Class 12 is our definition, and class 8 is an adaptation. Give the results for each class separately.
+- Classes 9, 10 and 11 do not decrease the energy. If the price is the same all day, they are not theft.
 - The selection rules remove homes with low use and homes with many empty hours.
 - The time of the readings is not certain. If the source time is the start of the 15 minutes, our readings are 15 minutes early.
 - The readings include the COVID-19 pandemic. The pandemic can change the use of electricity.
@@ -274,30 +296,37 @@ y_year = full["theft"].to_numpy().reshape(-1, 365).max(axis=1)
 
 - The SGCC dataset has daily readings for 1,035 days [5]. Its labels come from the electricity company. It does not give the type or the dates of the theft.
 - The TDD2022 dataset has hourly readings and six types of synthetic theft [6]. It has 16 types of consumer.
-- A study in 2026 looked for open hourly data with theft that inspectors confirmed. It found no such dataset [4].
+- A study in 2026 looked for an open dataset with hourly readings, inspection results and confirmed theft dates. It found no such dataset [4].
 
 ## 6. Code
 
-You do not need the source files to train the models.
-To make the dataset again, do these steps with Python 3.12:
+You do not need the source files to train the models. The code uses Python 3.12.
+To make the dataset again and to get the same files, do these steps:
 
-1. Get the source files. The code uses `Household/`: the 23 monthly files from 201901 to 202011. `Customers/customers.csv`.
-2. Set `RAW` in `settings.py` to the folder of the source files.
-3. Run these commands in the code folder:
+1. Install the packages: `pip install -r requirements.txt`
+2. Get the source files. The file `code/sources.csv` gives the name, the download page and the checksum of each file. Do not extract them.
+3. Set `RAW` in `code/settings.py` to the folder that has the source files.
+4. Run this command in the code folder: `python run.py uruguay`
 
-```
-pip install -r requirements.txt
-pytest
-python prepare_uruguay.py
-python make_dataset.py uruguay
-python check_dataset.py uruguay
-python train_ml.py uruguay --meters 10000
-python train_dl.py uruguay --meters 10000 --epochs 15
-```
+CAUTION: The command replaces the files in the data folder.
 
-CAUTION: The command `make_dataset.py` replaces the files in the data folder.
+The command does all the steps in sequence:
 
-The random seed is 2026. You can change the theft rate and the class shares:
+| Step | Script | Task |
+| --- | --- | --- |
+| 1 | check_sources.py | Finds missing or different source files |
+| 2 | prepare_uruguay.py | Makes clean hourly readings |
+| 3 | make_dataset.py | Adds the theft and writes the CSV files |
+| 4 | check_dataset.py | Does the 13 checks |
+| 5 | checksums.py | Compares the CSV files with the published files |
+| 6 | train_ml.py | Trains the gradient boosting model |
+| 7 | train_dl.py | Trains the convolutional network |
+
+Step 5 must show "identical" for each file. The random seed is 2026.
+The scores of step 7 can change by a small quantity on a different computer.
+The tests of the theft equations start with the command `pytest`.
+
+You can also change the theft rate and the class shares. This command writes the files to a different folder:
 
 ```
 python make_dataset.py uruguay --rate 0.05 --mix weighted --out ../my_variant
@@ -309,21 +338,14 @@ The source has the licence CC0. This licence lets a user change the data and dis
 We selected meters, made hourly readings, filled empty hours, rounded the values and added synthetic theft.
 Our labels and text have the licence CC BY 4.0. The code has the MIT licence.
 
-## 8. Open points
-
-Close these points before you publish the dataset. Then remove this section.
-
-- Names of the authors and their institution.
-- Title of the paper that lists the 12 theft classes.
-- Theft length: get a source for 30 to 180 days, or select a different length.
-
 ## References
 
-1. Jokar, Arianpoo, Leung. Electricity theft detection in AMI using customers' consumption patterns. IEEE Transactions on Smart Grid, 2016. [doi.org/10.1109/TSG.2015.2425222](https://doi.org/10.1109/TSG.2015.2425222)
+1. Qi, Li, Luo, Zheng. A data-driven unsupervised ensemble method for electricity theft detection in AMI systems. IEEE Access, 2025. [doi.org/10.1109/ACCESS.2025.3642758](https://doi.org/10.1109/ACCESS.2025.3642758)
 2. Zheng, Chen, Wang, Kang, Xia. A novel combined data-driven approach for electricity theft detection. IEEE Transactions on Industrial Informatics, 2019. [doi.org/10.1109/TII.2018.2873814](https://doi.org/10.1109/TII.2018.2873814)
 3. Kawoosa, Prashar, Faheem, Jha, Khan. Using machine learning ensemble method for detection of energy theft in smart meters. IET Generation, Transmission & Distribution, 2023. [doi.org/10.1049/gtd2.12997](https://doi.org/10.1049/gtd2.12997)
 4. Duarte, García Sierra, Rosero García. Interpretable evidence fusion for controlled fraud-episode screening in advanced metering infrastructure. Processes, 2026. [doi.org/10.3390/pr14182904](https://doi.org/10.3390/pr14182904)
 5. Zheng, Yang, Niu, Dai, Zhou. Wide and deep convolutional neural networks for electricity-theft detection to secure smart grids. IEEE Transactions on Industrial Informatics, 2018. [doi.org/10.1109/TII.2017.2785963](https://doi.org/10.1109/TII.2017.2785963)
 6. Zidi, Mihoub, Mian Qaisar, Krichen, Abu Al-Haija. Theft detection dataset for benchmarking and machine learning based classification in a smart grid environment. Journal of King Saud University - Computer and Information Sciences, 2023. [doi.org/10.1016/j.jksuci.2022.05.007](https://doi.org/10.1016/j.jksuci.2022.05.007)
-7. ECD-UY, 2021. [doi.org/10.6084/m9.figshare.c.5428608.v1](https://doi.org/10.6084/m9.figshare.c.5428608.v1)
-8. Chavat, Nesmachnow, Graneri, Alvez. ECD-UY, detailed household electricity consumption dataset of Uruguay. Scientific Data, 2022. [doi.org/10.1038/s41597-022-01122-x](https://doi.org/10.1038/s41597-022-01122-x)
+7. Xia, Xiao, Liang, Cui. Detection methods in smart meters for electricity thefts: a survey. Proceedings of the IEEE, 2022. [doi.org/10.1109/JPROC.2021.3139754](https://doi.org/10.1109/JPROC.2021.3139754)
+8. ECD-UY, 2021. [doi.org/10.6084/m9.figshare.c.5428608.v1](https://doi.org/10.6084/m9.figshare.c.5428608.v1)
+9. Chavat, Nesmachnow, Graneri, Alvez. ECD-UY, detailed household electricity consumption dataset of Uruguay. Scientific Data, 2022. [doi.org/10.1038/s41597-022-01122-x](https://doi.org/10.1038/s41597-022-01122-x)

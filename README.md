@@ -24,20 +24,95 @@ We used all the available years of each source. We used only the homes.
 
 The selection removed meters with less than one year of readings, many empty hours or low use. It also removed street lights and copies.
 
-The folder `code` has the Python code for all three datasets.
-The folder `upload` has one zip file for each dataset. It is not on GitHub.
-The file `PUBLISH.md` has the text and the steps for Mendeley Data.
+## Folders and files
 
-The GitHub repository has the code, the README files and the reports. It does not have the CSV files, because they are too large for GitHub.
-The datasets are not published yet.
+```
+Theft_Datasets/
+  README.md            this file
+  PUBLISH.md           text and steps for Mendeley Data
+  code/                Python code for the three datasets
+  Fluvius_Belgium/     dataset 1
+  GoiEner_Spain/       dataset 2
+  ECD_UY_Uruguay/      dataset 3
+    README.md            methodology
+    data/                CSV files
+    quality_report/      results of the checks, and checksums
+    baseline_results/    results of the two test models
+  upload/              one zip file for each dataset, with its code
+  work/                clean readings before the theft (temporary)
+```
+
+The three dataset folders have the same parts.
+GitHub does not have the folders `data`, `upload` and `work`, because they are too large.
+The datasets are not published yet. You can make the CSV files with the steps below.
+
+## How to repeat the work
+
+You need Python 3.12 and a computer with 16 GB of memory.
+
+1. Get the code:
+
+```
+git clone https://github.com/rupaksalekin2018/Habib_Bhai_dataset_creation.git
+cd Habib_Bhai_dataset_creation/code
+pip install -r requirements.txt
+```
+
+2. Get the source files. The file `code/sources.csv` gives the download page and the MD5 checksum of each file. Put the files in this structure:
+
+```
+source_files/
+  Fluvius (Belgium)/   extract the two zip files here
+  GoiEner (Spain)/     imp-pre.tzst, imp-in.tzst, imp-post.tzst, metadata.csv
+  Household/           the 23 files consumption_data_201901.csv.tar.gz to 202011
+  Customers/           customers.csv
+```
+
+3. Open `code/settings.py`. Set `RAW` to your folder, for example `RAW = Path("/data/source_files")`.
+4. Run one command for each dataset:
+
+```
+python run.py fluvius
+python run.py goiener
+python run.py uruguay
+```
+
+You can do one dataset only. It is not necessary to get the source files of the other datasets.
+
+| Dataset | Source files | Free disk space | Approximate time |
+| --- | --- | --- | --- |
+| fluvius | 6.4 GB | 2 GB | not measured yet |
+| goiener | 1.9 GB | 15 GB | not measured yet |
+| uruguay | 24 GB | 50 GB | not measured yet |
+
+We measured the time on a Mac with 16 GB of memory and an external drive.
+The command makes the CSV files again. It then compares them with the published checksums. It must show "identical" for each file.
+
+## Scripts
+
+| Script | Task |
+| --- | --- |
+| run.py | Does all the steps for one dataset |
+| settings.py | Has all the settings in one place |
+| check_sources.py | Finds missing or different source files |
+| prepare_fluvius.py, prepare_goiener.py, prepare_uruguay.py | Make clean hourly readings from one source |
+| common.py | Selects the meters and fills the empty hours |
+| theft_models.py | Has the 12 theft equations |
+| make_dataset.py | Adds the theft and writes the CSV files |
+| check_dataset.py | Does the 13 checks |
+| checksums.py | Compares the CSV files with the published files |
+| load_data.py | Reads a dataset for the training |
+| train_ml.py, train_dl.py | Train the two test models |
+| results.py | Calculates the scores |
+| make_zip.py | Makes the zip file for the publication |
+| test_theft_models.py | Has small tests of the code. Run `pytest` |
 
 ## Open points
 
 Close these points before you publish the datasets:
 
-- Names of the authors and their institution.
-- Title of the paper that defines the 12 theft classes.
-- Length of the theft. It is 30 to 180 days in each year now. We have no published source for this range.
+- Names of the authors and their institution. Write the names in `code/LICENSE` and in the data record.
+- Title of the paper of the supervisor. Classes 1 to 11 are the same as the 11 types in Qi et al. (https://doi.org/10.1109/ACCESS.2025.3642758). If the supervisor used a different paper, cite that paper also.
 - Licence of the GoiEner source. Its Zenodo record shows CC BY 4.0 in one place and CC BY-SA in a different place.
 
 ## Comparison with the SGCC dataset

@@ -6,6 +6,7 @@ The script reads the CSV files again. It does not use theft_models.py.
 
 import argparse
 import hashlib
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +15,8 @@ import polars as pl
 from common import list_days, load_clean, take_days
 from make_dataset import LABELS
 from settings import (FACTOR, FOLDERS, FULL_FILES, HOURS, PEAK_HOURS,
-                      REPLAY_DAYS, SPLITS, THEFT_DAYS, WORK, YEAR,
+                      MIN_ACTIVE_DAY_SHARE, MIN_CHANGE, MIN_CHANGED_DAY_SHARE,
+                      MIN_DAY_KWH, REPLAY_DAYS, SPLITS, THEFT_DAYS, WORK, YEAR,
                       dataset_folder)
 
 READING_ERROR = 0.0011     # kWh, for one hour. Readings have a step of 0.001 kWh.
@@ -75,6 +77,9 @@ def check_events(events, first_days, true, reported):
         before = true[first - REPLAY_DAYS:first]
         loss = (x - y).sum()
         change = np.abs(x - y).sum()
+        changed_days = (np.abs(x - y) > 0.0005).any(axis=1).mean()
+        effect_ok = (changed_days >= MIN_CHANGED_DAY_SHARE
+                     and change >= MIN_CHANGE * x.sum())
         if event["theft_class"] in (9, 10, 11):
             energy_ok = (np.abs((x - y).sum(axis=1)).max() < DAY_ERROR
                          and change > DAY_ERROR)
@@ -82,7 +87,7 @@ def check_events(events, first_days, true, reported):
             energy_ok = loss > DAY_ERROR
         results.append({
             "meter_id": event["meter_id"], "theft_class": event["theft_class"],
-            "valid": bool(energy_ok and (y >= 0).all()
+            "valid": bool(energy_ok and effect_ok and (y >= 0).all()
                           and event_is_correct(x, y, event, before)),
             "energy_loss_percent": 100 * loss / x.sum(),
             "profile_change_percent": 100 * change / x.sum(),
@@ -90,7 +95,7 @@ def check_events(events, first_days, true, reported):
     return pl.DataFrame(results)
 
 
-def wrong_periods(events, meters, first_days, first_row, row):
+def wrong_periods(events, meters, first_days, first_row, row, true):
     """Count the errors in the number, the place and the length of the periods."""
     place = first_days - first_row[row]
     days = meters["days"].to_numpy()
@@ -99,8 +104,14 @@ def wrong_periods(events, meters, first_days, first_row, row):
     last_year = years[row] - 1
     year = np.minimum(place // YEAR, last_year)
     year_end = np.where(year == last_year, days[row], (year + 1) * YEAR)
-    bad = ((length < THEFT_DAYS[0]) | (length > THEFT_DAYS[1])
+    bad = (~np.isin(length, THEFT_DAYS)
            | (place - year * YEAR < REPLAY_DAYS) | (place + length > year_end))
+
+    # The home must have regular use before the theft and during the theft.
+    for number, (first, days_of_theft) in enumerate(zip(first_days, length)):
+        for part in (true[first - REPLAY_DAYS:first], true[first:first + days_of_theft]):
+            active_days = (part.sum(axis=1) >= MIN_DAY_KWH).sum()
+            bad[number] |= active_days < MIN_ACTIVE_DAY_SHARE * len(part)
 
     # A theft meter has one period in each year. A normal meter has none.
     expected = np.where(meters["theft"].to_numpy() == 1, years, 0)
@@ -199,10 +210,12 @@ def main():
     failures["meters in the wrong split"] = int((~np.isin(split_of, list(SPLITS))).sum())
 
     results = check_events(events, first_days, true, reported)
+    del reported
+    checked.unlink()
     failures["events that do not agree with their class"] = int(
         (~results["valid"]).sum())
     failures["theft periods with a wrong number, place or length"] = wrong_periods(
-        events, meters, first_days, first_row, event_row)
+        events, meters, first_days, first_row, event_row, true)
     count = np.bincount(classes, minlength=13)
     failures["theft classes without meters"] = int((count == 0).sum())
 
@@ -234,6 +247,14 @@ def main():
         pl.len().alias("meters"), pl.col("theft").sum().alias("theft_meters"),
         (100 * pl.col("theft").mean()).round(2).alias("theft_percent"),
     ).sort("filled_hours_percent").write_csv(report / "filled_hours.csv")
+
+    shutil.copyfile(WORK / options.name / "selection.csv", report / "selection.csv")
+
+    # Count the theft periods of each length.
+    events.group_by("days").agg(
+        pl.len().alias("theft_periods"),
+        (100 * pl.len() / len(events)).round(2).alias("percent"),
+    ).sort("days").write_csv(report / "theft_lengths.csv")
 
     size = {
         "meters": len(ids), "theft meters": int((classes > 0).sum()),

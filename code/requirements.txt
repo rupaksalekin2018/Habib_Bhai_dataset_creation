@@ -1,6 +1,6 @@
-numpy
-polars
-zstandard
-scikit-learn
-torch
-pytest
+numpy==2.5.5
+polars==2.2.0
+zstandard==0.26.0
+scikit-learn==1.10.0
+torch==2.16.0
+pytest==9.2.0

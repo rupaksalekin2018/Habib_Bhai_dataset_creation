@@ -1,20 +1,21 @@
 measure,value
-training years,10000.0
-test years,10000.0
-ROC AUC,0.759
-average precision,0.492
-F1,0.479
-precision,0.737
-recall,0.354
-recall of class 1: constant reduction,0.13
-recall of class 2: zero reading in the peak window,0.853
-recall of class 3: random reduction each hour,0.194
-recall of class 4: reduction in the peak window,0.016
-recall of class 5: random share of the daily mean,0.594
-recall of class 6: upper limit,0.07
-recall of class 7: constant subtraction,0.424
-recall of class 8: growing reduction in the day,0.057
-recall of class 9: daily mean,0.975
-recall of class 10: reversed day,0.0
-recall of class 11: peak energy moved to other hours,0.0
-recall of class 12: replay of a low day,0.797
+training weeks,520000.0
+test weeks,520000.0
+test weeks with theft,1490.0
+ROC AUC,0.865
+average precision,0.215
+F1,0.281
+precision,0.479
+recall,0.199
+recall of class 1: constant reduction,0.0
+recall of class 2: zero reading in the peak window,0.46
+recall of class 3: random reduction each hour,0.008
+recall of class 4: reduction in the peak window,0.033
+recall of class 5: random share of the daily mean,0.41
+recall of class 6: upper limit,0.0
+recall of class 7: constant subtraction,0.032
+recall of class 8: growing reduction in the day,0.042
+recall of class 9: daily mean,0.647
+recall of class 10: reversed day,0.239
+recall of class 11: peak energy moved to other hours,0.093
+recall of class 12: replay of a low day,0.396
