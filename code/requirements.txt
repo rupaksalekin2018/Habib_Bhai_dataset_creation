@@ -1,0 +1,6 @@
+numpy
+polars
+zstandard
+scikit-learn
+torch
+pytest

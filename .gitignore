@@ -1,0 +1,13 @@
+# Large files. Get them from the data repository.
+data/
+upload/
+work/
+
+# System files
+._*
+.DS_Store
+__pycache__/
+.pytest_cache/
+
+# Copies of the code folder for the zip files
+/*/code/

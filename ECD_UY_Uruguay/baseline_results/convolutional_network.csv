@@ -1,0 +1,20 @@
+measure,value
+training meters,10000.0
+test meters,10000.0
+ROC AUC,0.858
+average precision,0.637
+F1,0.579
+precision,0.664
+recall,0.513
+recall of class 1: constant reduction,0.284
+recall of class 2: zero reading in the peak window,0.956
+recall of class 3: random reduction each hour,0.388
+recall of class 4: reduction in the peak window,0.341
+recall of class 5: random share of the daily mean,0.739
+recall of class 6: upper limit,0.232
+recall of class 7: constant subtraction,0.477
+recall of class 8: growing reduction in the day,0.259
+recall of class 9: daily mean,0.735
+recall of class 10: reversed day,0.494
+recall of class 11: peak energy moved to other hours,0.415
+recall of class 12: replay of a low day,0.79
