@@ -28,7 +28,7 @@ The readings come from real homes. The theft is synthetic. We did not find or re
 
 ### 1.1 Source data
 
-The source is the open dataset 1.50 of Fluvius [8]. Fluvius operates the distribution network in Flanders, Belgium.
+The source is the open dataset 1.50 of Fluvius [14]. Fluvius operates the distribution network in Flanders, Belgium.
 The source has the readings of 2,400 digital electricity meters. All the meters are in homes.
 It has one reading for each 15 minutes of the year 2024. The unit is kWh.
 The source has eight groups with 300 meters each. The groups show if a home has solar panels, a heat pump or an electric vehicle.
@@ -86,7 +86,7 @@ We then rounded all readings to 0.001 kWh.
 8. A theft must change the readings on half or more of its days. It must also change 1% or more of the energy. If not, we selected a different start day. For example, a replay has no effect if each day of the home is the same.
 9. We did not change the readings outside the theft periods.
 
-The three lengths and their probabilities come from a study with hourly meter readings [4]. That study also used one theft period for each meter and 30 days of readings before it.
+The three lengths and their probabilities come from a study with hourly meter readings [10]. That study also used one theft period for each meter and 30 days of readings before it.
 In this dataset, each record has one year. Thus, each theft meter has one theft period, as in the study.
 A meter keeps the same theft class in all its years. Each theft period has its own length, start day and parameters.
 
@@ -109,27 +109,35 @@ The symbols are:
 
 We used these equations for each day of the theft period:
 
-| Class | Name | Equation | Basis |
-| --- | --- | --- | --- |
-| 1 | Constant reduction | y(t) = a x(t) | [1], [2], [3] |
-| 2 | Zero reading in the peak window | y(t) = 0 in W | [1], [2] |
-| 3 | Random reduction each hour | y(t) = a(t) x(t) | [1], [2], [3] |
-| 4 | Reduction in the peak window | y(t) = a x(t) in W | [1] |
-| 5 | Random share of the daily mean | y(t) = a(t) mean(x) | [1], [2], [3] |
-| 6 | Upper limit | y(t) = min(x(t), a max(x)) | [1], [2] |
-| 7 | Constant subtraction | y(t) = max(x(t) - a mean(x), 0) | [1], [2] |
-| 8 | Growing reduction in the day | y(t) = (1 - (1 - a) t / 23) x(t) | Adapted from [1] |
-| 9 | Daily mean | y(t) = mean(x) | [1], [3] |
-| 10 | Reversed day | y(t) = x(23 - t) | [1], [3] |
-| 11 | Peak energy moved to other hours | y(t) = a x(t) in W. The other 20 hours get equal parts of the removed energy | [1] |
-| 12 | Replay of a low day | y(t) = reading in hour t of the lowest day in the 30 days before the theft | This work. Idea from [7] |
+| Class | Name | Equation | Earliest source that we found | Other sources |
+| --- | --- | --- | --- | --- |
+| 1 | Constant reduction | y(t) = a x(t) | [4] | [1], [2], [3], [5], [6] |
+| 2 | Zero reading in the peak window | y(t) = 0 in W | [4] | [1], [2], [3], [5], [6] |
+| 3 | Random reduction each hour | y(t) = a(t) x(t) | [4] | [1], [2], [3], [5], [6] |
+| 4 | Reduction in the peak window | y(t) = a x(t) in W | [8] | [1], [2], [3] |
+| 5 | Random share of the daily mean | y(t) = a(t) mean(x) | [4] | [1], [2], [3], [5], [6] |
+| 6 | Upper limit | y(t) = min(x(t), a max(x)) | [6] | [1], [2], [3] |
+| 7 | Constant subtraction | y(t) = max(x(t) - a mean(x), 0) | [6] | [1], [2], [3] |
+| 8 | Growing reduction in the day | y(t) = (1 - (1 - a) t / 23) x(t) | Adapted from [7] | [1], [2], [3] |
+| 9 | Daily mean | y(t) = mean(x) | [4] | [1], [2], [3], [5] |
+| 10 | Reversed day | y(t) = x(23 - t) | [4] | [1], [2], [3], [5] |
+| 11 | Peak energy moved to other hours | y(t) = a x(t) in W. The other 20 hours get equal parts of the removed energy | [1]. Idea from [9] | [2], [3] |
+| 12 | Replay of a low day | y(t) = reading in hour t of the lowest day in the 30 days before the theft | This work. Idea from [13] | None |
 
-Classes 1 to 11 are the 11 types in reference [1], in the same sequence. The sources do not give all the details. We made these decisions:
+Reference [1] is a review of theft models. References [2] and [3] give the equations of classes 1 to 11 in the same sequence. Reference [2] tells that its equations come from [1].
 
-- **Peak window (classes 2, 4 and 11):** the sources use a random part of the day with four hours or more. We always use the four hours with the highest use.
-- **Limit (class 6) and subtraction (class 7):** the sources use a random value. We calculate it from the maximum or the mean of the day. Thus, the value agrees with the size of the home.
-- **Growing reduction (class 8):** in the source, the reduction grows until it gets to a maximum. Our reduction grows in a straight line from hour 0 to hour 23. It starts again each day.
-- **Replay (class 12):** a survey shows that an attacker can send old readings again [7]. We found no published equation for this type. The equation is our definition.
+We read the equations in references [2], [3], [5], [6] and [8]. We could not read the full text of references [1], [4] and [7]. For these three, we used the papers that cite them:
+
+- Reference [2] gives the 11 equations of [1], with some changes.
+- Reference [5] gives the six equations of [4].
+- Reference [2] tells that the growing reduction comes from [7].
+
+The sources do not use the same details. We made these decisions:
+
+- **Peak window (classes 2, 4 and 11):** reference [3] uses a random part of the day with more than four hours for class 2. We always use the four hours with the highest use.
+- **Limit (class 6) and subtraction (class 7):** reference [3] uses a random value. We calculate it from the maximum or the mean of the day. Thus, the value agrees with the size of the home.
+- **Growing reduction (class 8):** in the sources, the reduction grows until it gets to a maximum. Our reduction grows in a straight line from hour 0 to hour 23. It starts again each day.
+- **Replay (class 12):** a survey shows that an attacker can send old readings again [13]. We found no published equation for this type. The equation is our definition.
 
 We rounded the result to 0.001 kWh.
 In classes 2 and 4, the readings outside W do not change.
@@ -284,7 +292,7 @@ y_week = full["theft"].to_numpy().reshape(-1, 52, 7).sum(axis=2) >= 4
 - The theft is synthetic. A good result on this dataset does not show that a model can find real theft.
 - Some homes in the source could have real theft. We do not know this. Their label is 0.
 - We selected the theft rate of 10% and the equal shares of the classes. These values do not show how frequent real theft is.
-- The theft lengths come from a different synthetic study [4]. They are not measurements of real theft. Real theft can continue for months or years.
+- The theft lengths come from a different synthetic study [10]. They are not measurements of real theft. Real theft can continue for months or years.
 - Only 0.4% of the days have theft. Do not use accuracy as the only measure. A model that finds no theft has an accuracy of more than 99%.
 - Class 12 is our definition, and class 8 is an adaptation. Give the results for each class separately.
 - Classes 9, 10 and 11 do not decrease the energy. If the price is the same all day, they are not theft.
@@ -293,9 +301,9 @@ y_week = full["theft"].to_numpy().reshape(-1, 52, 7).sum(axis=2) >= 4
 
 ## 5. Related datasets
 
-- The SGCC dataset has daily readings for 1,035 days [5]. Its labels come from the electricity company. It does not give the type or the dates of the theft.
-- The TDD2022 dataset has hourly readings and six types of synthetic theft [6]. It has 16 types of consumer.
-- A study in 2026 looked for an open dataset with hourly readings, inspection results and confirmed theft dates. It found no such dataset [4].
+- The SGCC dataset has daily readings for 1,035 days [11]. Its labels come from the electricity company. It does not give the type or the dates of the theft.
+- The TDD2022 dataset has hourly readings and six types of synthetic theft [12]. It has 16 types of consumer.
+- A study in 2026 looked for an open dataset with hourly readings, inspection results and confirmed theft dates. It found no such dataset [10].
 
 ## 6. Code
 
@@ -339,11 +347,17 @@ Our labels and text have the licence CC BY 4.0. The code has the MIT licence.
 
 ## References
 
-1. Qi, Li, Luo, Zheng. A data-driven unsupervised ensemble method for electricity theft detection in AMI systems. IEEE Access, 2025. [doi.org/10.1109/ACCESS.2025.3642758](https://doi.org/10.1109/ACCESS.2025.3642758)
-2. Zheng, Chen, Wang, Kang, Xia. A novel combined data-driven approach for electricity theft detection. IEEE Transactions on Industrial Informatics, 2019. [doi.org/10.1109/TII.2018.2873814](https://doi.org/10.1109/TII.2018.2873814)
-3. Kawoosa, Prashar, Faheem, Jha, Khan. Using machine learning ensemble method for detection of energy theft in smart meters. IET Generation, Transmission & Distribution, 2023. [doi.org/10.1049/gtd2.12997](https://doi.org/10.1049/gtd2.12997)
-4. Duarte, García Sierra, Rosero García. Interpretable evidence fusion for controlled fraud-episode screening in advanced metering infrastructure. Processes, 2026. [doi.org/10.3390/pr14182904](https://doi.org/10.3390/pr14182904)
-5. Zheng, Yang, Niu, Dai, Zhou. Wide and deep convolutional neural networks for electricity-theft detection to secure smart grids. IEEE Transactions on Industrial Informatics, 2018. [doi.org/10.1109/TII.2017.2785963](https://doi.org/10.1109/TII.2017.2785963)
-6. Zidi, Mihoub, Mian Qaisar, Krichen, Abu Al-Haija. Theft detection dataset for benchmarking and machine learning based classification in a smart grid environment. Journal of King Saud University - Computer and Information Sciences, 2023. [doi.org/10.1016/j.jksuci.2022.05.007](https://doi.org/10.1016/j.jksuci.2022.05.007)
-7. Xia, Xiao, Liang, Cui. Detection methods in smart meters for electricity thefts: a survey. Proceedings of the IEEE, 2022. [doi.org/10.1109/JPROC.2021.3139754](https://doi.org/10.1109/JPROC.2021.3139754)
-8. Fluvius. Dataset 1.50: Verbruiksprofielen digitale elektriciteitsmeters, kwartierwaarden voor een volledig jaar. Files for 2024. Last update: 10 November 2026. [Data](https://opendata.fluvius.be/explore/dataset/1_50-verbruiksprofielen-dm-elek-kwartierwaarden-voor-een-volledig-jaar/). [Licence](https://opendata.fluvius.be/p/licentieopendatafluvius/).
+1. Chuwa, Wang. A review of non-technical loss attack models and detection methods in the smart grid. Electric Power Systems Research, 2021. [doi.org/10.1016/j.epsr.2021.107415](https://doi.org/10.1016/j.epsr.2021.107415)
+2. Souza, Gouveia, Ferreira, de Lima Neta, Nóbrega Neto, da Silva Lira, Torres, de Aquino. Detection of non-technical losses on a smart distribution grid based on artificial intelligence models. Energies, 2024. [doi.org/10.3390/en17071729](https://doi.org/10.3390/en17071729)
+3. Qi, Li, Luo, Zheng, Shao. Deep semi-supervised electricity theft detection in AMI for sustainable and secure smart grids. Sustainable Energy, Grids and Networks, 2023. [doi.org/10.1016/j.segan.2023.101219](https://doi.org/10.1016/j.segan.2023.101219)
+4. Jokar, Arianpoo, Leung. Electricity theft detection in AMI using customers' consumption patterns. IEEE Transactions on Smart Grid, 2016. [doi.org/10.1109/TSG.2015.2425222](https://doi.org/10.1109/TSG.2015.2425222)
+5. Nabil, Ismail, Mahmoud, Shahin, Qaraqe, Serpedin. Deep recurrent electricity theft detection in AMI networks with random tuning of hyper-parameters. International Conference on Pattern Recognition, 2018. [doi.org/10.1109/ICPR.2018.8545748](https://doi.org/10.1109/ICPR.2018.8545748)
+6. Zheng, Chen, Wang, Kang, Xia. A novel combined data-driven approach for electricity theft detection. IEEE Transactions on Industrial Informatics, 2019. [doi.org/10.1109/TII.2018.2873814](https://doi.org/10.1109/TII.2018.2873814)
+7. Messinis, Rigas, Hatziargyriou. A hybrid method for non-technical loss detection in smart distribution grids. IEEE Transactions on Smart Grid, 2019. [doi.org/10.1109/TSG.2019.2896381](https://doi.org/10.1109/TSG.2019.2896381)
+8. Punmiya, Choe. ToU pricing-based dynamic electricity theft detection in smart grid using gradient boosting classifier. Applied Sciences, 2021. [doi.org/10.3390/app11010401](https://doi.org/10.3390/app11010401)
+9. Badrinath Krishna, Lee, Weaver, Iyer, Sanders. F-DETA: a framework for detecting electricity theft attacks in smart grids. IEEE/IFIP International Conference on Dependable Systems and Networks, 2016. [doi.org/10.1109/DSN.2016.44](https://doi.org/10.1109/DSN.2016.44)
+10. Duarte, García Sierra, Rosero García. Interpretable evidence fusion for controlled fraud-episode screening in advanced metering infrastructure. Processes, 2026. [doi.org/10.3390/pr14182904](https://doi.org/10.3390/pr14182904)
+11. Zheng, Yang, Niu, Dai, Zhou. Wide and deep convolutional neural networks for electricity-theft detection to secure smart grids. IEEE Transactions on Industrial Informatics, 2018. [doi.org/10.1109/TII.2017.2785963](https://doi.org/10.1109/TII.2017.2785963)
+12. Zidi, Mihoub, Mian Qaisar, Krichen, Abu Al-Haija. Theft detection dataset for benchmarking and machine learning based classification in a smart grid environment. Journal of King Saud University - Computer and Information Sciences, 2023. [doi.org/10.1016/j.jksuci.2022.05.007](https://doi.org/10.1016/j.jksuci.2022.05.007)
+13. Xia, Xiao, Liang, Cui. Detection methods in smart meters for electricity thefts: a survey. Proceedings of the IEEE, 2022. [doi.org/10.1109/JPROC.2021.3139754](https://doi.org/10.1109/JPROC.2021.3139754)
+14. Fluvius. Dataset 1.50: Verbruiksprofielen digitale elektriciteitsmeters, kwartierwaarden voor een volledig jaar. Files for 2024. Last update: 10 November 2026. [Data](https://opendata.fluvius.be/explore/dataset/1_50-verbruiksprofielen-dm-elek-kwartierwaarden-voor-een-volledig-jaar/). [Licence](https://opendata.fluvius.be/p/licentieopendatafluvius/).
