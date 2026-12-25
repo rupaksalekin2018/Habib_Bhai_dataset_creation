@@ -4,15 +4,15 @@ Name of the full work: **Hourly Electricity Theft Datasets from Belgium, Spain a
 
 Make one record for each dataset:
 
-| Dataset | Data repository | Licence |
-| --- | --- | --- |
-| Fluvius (Belgium) | Mendeley Data | CC BY 4.0 |
-| ECD-UY (Uruguay) | Mendeley Data | CC BY 4.0 |
-| GoiEner (Spain) | Zenodo | CC BY-SA 4.0 |
+| Dataset | Data repository | Licence | Zip file | Size |
+| --- | --- | --- | --- | --- |
+| Fluvius (Belgium) | Mendeley Data | CC BY 4.0 | SynElecTh_Fluvius_Belgium.zip | 0.12 GB |
+| ECD-UY (Uruguay) | Mendeley Data | CC BY 4.0 | SynElecTh_ECD_UY_Uruguay.zip | 6.3 GB |
+| GoiEner (Spain) | Zenodo | CC BY-SA 4.0 | SynElecTh_GoiEner_Spain.zip | 2.4 GB |
 
 In July 2026, a help page of Elsevier gave three licences for Mendeley Data: CC0, CC BY and CC BY-NC. CC BY-SA was not in the list. Thus, publish the Spanish dataset on Zenodo. If Mendeley Data shows CC BY-SA 4.0 in its licence list, you can use Mendeley Data also for Spain.
 
-The limit of Mendeley Data is 10 GB for each dataset.
+The limit of Mendeley Data is 10 GB for each dataset. All the zip files are smaller than this limit.
 
 Each zip file has the main README file, the metadata, the code and one source with its 16 variants. You can use one zip file without the other two.
 

@@ -123,6 +123,8 @@ You can do one dataset only. It is not necessary to get the source files of the 
 We measured the time on a Mac with 16 GB of memory and an external drive.
 The command makes the CSV files again. It then compares them with the published checksums. It must show "identical" for each file.
 
+We did this test on 25 December 2026. We used a new copy of the code from GitHub, a new Python environment and the source files. All 207 CSV files were identical: 69 files for each dataset. The baseline results were also identical. We did the test on the same computer that made the published files.
+
 ## Scripts
 
 | Script | Task |
