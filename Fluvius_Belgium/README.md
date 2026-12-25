@@ -1,5 +1,7 @@
 # Hourly electricity theft dataset from Belgian homes (Fluvius, synthetic labels)
 
+This dataset is one of three datasets in this work: "Hourly Electricity Theft Datasets from Belgium, Spain and Uruguay with Synthetic Labels".
+
 ## Summary
 
 This dataset has the hourly electricity readings of 2,166 homes in Flanders, Belgium. Each home has one full year of readings, from 1 January 2024 to 31 December 2024.

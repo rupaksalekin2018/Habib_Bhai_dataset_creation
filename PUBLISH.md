@@ -1,13 +1,25 @@
-# How to publish the datasets on Mendeley Data
+# How to publish the datasets
 
-Make one Mendeley record for each dataset. The limit is 10 GB for each dataset.
+Name of the full work: **Hourly Electricity Theft Datasets from Belgium, Spain and Uruguay with Synthetic Labels**
 
-1. Write the names of the authors in `code/LICENSE`. Then make the zip files again: `python make_zip.py fluvius`, `python make_zip.py goiener` and `python make_zip.py uruguay`.
-2. Go to https://data.mendeley.com and sign in. Select "New dataset".
+Make one record for each dataset:
+
+| Dataset | Data repository | Licence |
+| --- | --- | --- |
+| Fluvius (Belgium) | Mendeley Data | CC BY 4.0 |
+| ECD-UY (Uruguay) | Mendeley Data | CC BY 4.0 |
+| GoiEner (Spain) | Zenodo | CC BY-SA 4.0 |
+
+In July 2026, a help page of Elsevier gave three licences for Mendeley Data: CC0, CC BY and CC BY-NC. CC BY-SA was not in the list. Thus, publish the Spanish dataset on Zenodo. If Mendeley Data shows CC BY-SA 4.0 in its licence list, you can use Mendeley Data also for Spain.
+
+The limit of Mendeley Data is 10 GB for each dataset.
+
+1. Write the names of the authors in `code/LICENSE` and in `GoiEner_Spain/LICENSE.txt`. Then make the zip files again: `python make_zip.py fluvius`, `python make_zip.py goiener` and `python make_zip.py uruguay`.
+2. Go to https://data.mendeley.com, or to https://zenodo.org for Spain. Sign in and make a new dataset.
 3. Upload the zip file from the folder `upload`. Upload README.md as a separate file also.
 4. Copy the title, description, steps and keywords from this file.
 5. Add the authors, the institution and the related links.
-6. Select the licence CC BY 4.0. For GoiEner, ask the source first if its licence is CC BY 4.0 or CC BY-SA. Then select the same licence.
+6. Select the licence from the table above.
 7. Save the draft. Ask your supervisor to read it. Then select "Publish".
 
 You cannot easily remove a published version. Read the draft carefully.
@@ -33,6 +45,8 @@ electricity theft; non-technical losses; smart meter; hourly load profile; synth
 **Title:** Hourly electricity theft dataset from Spanish homes (GoiEner, synthetic labels)
 
 **Description:** This dataset has hourly electricity readings from 14,833 homes in Spain. The readings are from 4 November 2014 to 7 June 2022. Each home has 1.0 to 6.6 years of readings. The readings come from the GoiEner smart meter data. We added synthetic theft to 1,483 meters, with one theft period in each year. Each theft has a length of 7, 15 or 30 days. There are 12 theft classes. Each theft has a class, a start date, an end date and its parameters. Each meter, day and hour has a label. The dataset also has the true readings of the theft days. The file spain.csv has all meters. The same readings are also in separate training, validation and test files. A meter is in one split only. The theft is synthetic. The dataset does not show real theft.
+
+**Source and licence:** GoiEner smart meters data (Quesada Granja, Borges Hernández, Astigarraga, Merveille, 2022). We changed the source data. This dataset has the licence CC BY-SA 4.0.
 
 **Related links:** https://doi.org/10.5281/zenodo.7362094 and https://doi.org/10.1038/s41597-023-02846-0
 

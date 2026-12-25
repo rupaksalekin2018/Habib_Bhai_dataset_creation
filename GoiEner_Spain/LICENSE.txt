@@ -1,0 +1,15 @@
+Hourly electricity theft dataset from Spanish homes (GoiEner, synthetic labels)
+Copyright (c) 2026 [ADD THE NAMES OF THE AUTHORS]
+
+The data, the labels and the text of this dataset have this licence:
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+The code has the MIT licence. Refer to the file code/LICENSE.
+
+Source of the readings:
+Carlos Quesada Granja, Cruz Enrique Borges Hernandez, Leire Astigarraga,
+Chris Merveille. GoiEner smart meters data (Version 1), 2022. Zenodo.
+https://doi.org/10.5281/zenodo.7362094
+
+We changed the source data. Section 1 of README.md gives the changes.

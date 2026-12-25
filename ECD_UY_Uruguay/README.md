@@ -1,5 +1,7 @@
 # Hourly electricity theft dataset from homes in Uruguay (ECD-UY, synthetic labels)
 
+This dataset is one of three datasets in this work: "Hourly Electricity Theft Datasets from Belgium, Spain and Uruguay with Synthetic Labels".
+
 ## Summary
 
 This dataset has the hourly electricity readings of 83,219 homes in Uruguay. The readings are from 1 January 2019 to 6 November 2020. Each home has a record of 1.0 to 1.9 years. The median is 1.5 years.

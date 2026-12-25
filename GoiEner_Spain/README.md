@@ -1,5 +1,7 @@
 # Hourly electricity theft dataset from Spanish homes (GoiEner, synthetic labels)
 
+This dataset is one of three datasets in this work: "Hourly Electricity Theft Datasets from Belgium, Spain and Uruguay with Synthetic Labels".
+
 ## Summary
 
 This dataset has the hourly electricity readings of 14,833 homes in Spain. The readings are from 4 November 2014 to 7 June 2022. Each home has a record of 1.0 to 6.6 years. The median is 3.8 years.
@@ -344,9 +346,9 @@ python make_dataset.py goiener --rate 0.05 --mix weighted --out ../my_variant
 
 ## 7. Licence
 
-The Zenodo record of the source has two different licence statements. The licence field shows CC BY 4.0. The description shows CC BY-SA. The two licences let a user change the data and distribute it again. The user must cite the source and show the changes. CC BY-SA also tells the user to keep the same licence. Ask GoiEner which licence is correct.
+The Zenodo record of the source has two different licence statements. The licence field shows CC BY 4.0. The description shows CC BY-SA. We read the record on 25 December 2026. The two licences let a user change the data and distribute it again. The user must cite the source and show the changes. CC BY-SA also tells the user to keep the same licence.
 We selected meters, made hourly readings, filled empty hours, rounded the values and added synthetic theft.
-If the source has the licence CC BY-SA, this dataset must have the same licence. If not, our labels and text have the licence CC BY 4.0. The code has the MIT licence.
+This dataset has the licence CC BY-SA 4.0. This includes the data, the labels and the text. We selected this licence because it agrees with the two statements of the source. The file `LICENSE.txt` gives the details. The code has the MIT licence.
 
 ## References
 
@@ -357,5 +359,5 @@ If the source has the licence CC BY-SA, this dataset must have the same licence.
 5. Zheng, Yang, Niu, Dai, Zhou. Wide and deep convolutional neural networks for electricity-theft detection to secure smart grids. IEEE Transactions on Industrial Informatics, 2018. [doi.org/10.1109/TII.2017.2785963](https://doi.org/10.1109/TII.2017.2785963)
 6. Zidi, Mihoub, Mian Qaisar, Krichen, Abu Al-Haija. Theft detection dataset for benchmarking and machine learning based classification in a smart grid environment. Journal of King Saud University - Computer and Information Sciences, 2023. [doi.org/10.1016/j.jksuci.2022.05.007](https://doi.org/10.1016/j.jksuci.2022.05.007)
 7. Xia, Xiao, Liang, Cui. Detection methods in smart meters for electricity thefts: a survey. Proceedings of the IEEE, 2022. [doi.org/10.1109/JPROC.2021.3139754](https://doi.org/10.1109/JPROC.2021.3139754)
-8. GoiEner smart meters data, 2022. [doi.org/10.5281/zenodo.7362094](https://doi.org/10.5281/zenodo.7362094)
+8. Quesada Granja, Borges Hernández, Astigarraga, Merveille. GoiEner smart meters data (Version 1), 2022. [doi.org/10.5281/zenodo.7362094](https://doi.org/10.5281/zenodo.7362094)
 9. Quesada, Astigarraga, Merveille, Borges. An electricity smart meter dataset of Spanish households: insights into consumption patterns. Scientific Data, 2024. [doi.org/10.1038/s41597-023-02846-0](https://doi.org/10.1038/s41597-023-02846-0)

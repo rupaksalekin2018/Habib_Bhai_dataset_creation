@@ -1,4 +1,4 @@
-# Hourly electricity theft datasets
+# Hourly Electricity Theft Datasets from Belgium, Spain and Uruguay with Synthetic Labels
 
 This folder has three separate datasets. Each dataset has its own README file.
 The README file of a dataset has the full methodology. You can use its text in a paper or in a data record.
@@ -29,7 +29,7 @@ The selection removed meters with less than one year of readings, many empty hou
 ```
 Theft_Datasets/
   README.md            this file
-  PUBLISH.md           text and steps for Mendeley Data
+  PUBLISH.md           text and steps for the publication
   code/                Python code for the three datasets
   Fluvius_Belgium/     dataset 1
   GoiEner_Spain/       dataset 2
@@ -110,13 +110,19 @@ All 21 CSV files were identical. The scores of the two test models were also the
 | make_zip.py | Makes the zip file for the publication |
 | test_theft_models.py | Has small tests of the code. Run `pytest` |
 
-## Open points
+## Licences
 
-Close these points before you publish the datasets:
+| Part | Licence |
+| --- | --- |
+| Fluvius_Belgium and ECD_UY_Uruguay: labels and text | CC BY 4.0 |
+| GoiEner_Spain: data, labels and text | CC BY-SA 4.0 |
+| Code | MIT |
 
-- Names of the authors and their institution. Write the names in `code/LICENSE` and in the data record.
-- Title of the paper of the supervisor. Classes 1 to 11 are the same as the 11 types in Qi et al. (https://doi.org/10.1109/ACCESS.2025.3642758). If the supervisor used a different paper, cite that paper also.
-- Licence of the GoiEner source. Its Zenodo record shows CC BY 4.0 in one place and CC BY-SA in a different place.
+Section 7 of each dataset README gives the licence of the source.
+
+## Open point
+
+Add the names of the authors and their institution before you publish the datasets. Write the names in `code/LICENSE`, in `GoiEner_Spain/LICENSE.txt` and in the data records.
 
 ## Comparison with the SGCC dataset
 
