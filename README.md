@@ -114,13 +114,14 @@ python run.py uruguay
 
 You can do one dataset only. It is not necessary to get the source files of the other datasets.
 
-| Dataset | Source files | Free disk space | Approximate time |
+| Dataset | Source files | New files | Time |
 | --- | --- | --- | --- |
-| fluvius | 6.4 GB | 2 GB | 5 minutes |
-| goiener | 1.9 GB | 15 GB | 35 minutes |
-| uruguay | 24 GB | 50 GB | 70 minutes |
+| fluvius | 6.4 GB | 0.6 GB | 4 minutes |
+| goiener | 1.9 GB | 12 GB | 28 minutes |
+| uruguay | 24 GB | 30 GB | 54 minutes |
 
-We measured the time on a Mac with 16 GB of memory and an external drive.
+"New files" is the total size of the dataset and the temporary arrays at the end of the run. Keep more free disk space than this size.
+We measured the time and the size on 25 December 2026. We used a Mac with 16 GB of memory and an external drive.
 The command makes the CSV files again. It then compares them with the published checksums. It must show "identical" for each file.
 
 We did this test on 25 December 2026. We used a new copy of the code from GitHub, a new Python environment and the source files. All 207 CSV files were identical: 69 files for each dataset. The baseline results were also identical. We did the test on the same computer that made the published files.
