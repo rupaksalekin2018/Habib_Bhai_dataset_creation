@@ -1,0 +1,24 @@
+name: "GoiEner_Spain"
+country: "Spain"
+provider: "GoiEner"
+source_link: "https://doi.org/10.5281/zenodo.7362094"
+source_licence: "CC BY-SA"
+licence: "CC BY-SA 4.0"
+full_file: "spain.csv"
+unit: "kWh for each hour"
+seed: 2026
+minimum_record_days: 365
+long_gap_days: 7
+minimum_measured_share: 0.99
+minimum_active_day_share: 0.9
+minimum_day_kwh: 0.2
+rates_percent: [1, 2, 5, 10, 15, 20, 25, 30]
+mixes: [uniform, nonuniform]
+theft_days: [7, 15, 30]
+theft_days_probability: [0.4, 0.35, 0.25]
+reduction_factor: [0.2, 0.8]
+peak_window_hours: 4
+days_before_theft: 30
+minimum_changed_day_share: 0.5
+minimum_changed_energy_share: 0.01
+split_shares: [0.7, 0.15, 0.15]

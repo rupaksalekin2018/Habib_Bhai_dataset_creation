@@ -13,8 +13,10 @@ from settings import FOLDERS
 STEPS = [
     "check_sources.py",        # are all the source files here?
     "prepare_{name}.py",       # source files -> clean hourly readings
-    "make_dataset.py",         # clean readings -> CSV files with theft
-    "check_dataset.py",        # 13 checks of the CSV files
+    "make_dataset.py",         # clean readings -> 16 variants with theft
+    "make_full_files.py",      # full files of the reference variant
+    "check_dataset.py",        # 17 checks of each variant
+    "make_metadata.py",        # tables in the metadata folders
     "checksums.py",            # are the CSV files the same as the published files?
     "train_ml.py",             # test model 1
     "train_dl.py",             # test model 2

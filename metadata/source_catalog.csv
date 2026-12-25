@@ -1,0 +1,4 @@
+folder,country,provider,source_link,source_licence,licence,meters,meter_days,hourly_readings,shortest_record_days,longest_record_days
+Fluvius_Belgium,Belgium,Fluvius,https://opendata.fluvius.be/explore/dataset/1_50-verbruiksprofielen-dm-elek-kwartierwaarden-voor-een-volledig-jaar/,Fluvius open data licence,CC BY 4.0,2166,792756,19026144,366,366
+GoiEner_Spain,Spain,GoiEner,https://doi.org/10.5281/zenodo.7362094,CC BY-SA,CC BY-SA 4.0,14833,18228915,437493960,365,2400
+ECD_UY_Uruguay,Uruguay,UTE (ECD-UY),https://doi.org/10.6084/m9.figshare.c.5428608.v1,CC0,CC BY 4.0,83219,45047892,1081149408,365,676

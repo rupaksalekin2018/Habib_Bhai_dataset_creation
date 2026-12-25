@@ -15,7 +15,9 @@ FOLDERS = {"fluvius": "Fluvius_Belgium", "goiener": "GoiEner_Spain",
 FULL_FILES = {"fluvius": "belgium", "goiener": "spain", "uruguay": "uruguay"}
 
 SEED = 2026
-HOURS = [f"h{hour:02d}" for hour in range(24)]
+HOURS = [f"h{hour:02d}" for hour in range(24)]    # columns with the readings
+LABELS = [f"y{hour:02d}" for hour in range(24)]   # columns with the hourly labels
+CHUNK = 365_000                # days that we read or write at one time
 
 # First day and number of days of each source. We use all of them.
 PERIODS = {
@@ -35,7 +37,16 @@ MIN_ACTIVE_DAY_SHARE = 0.90    # share of days with at least MIN_DAY_KWH
 MIN_DAY_KWH = 0.2
 
 # Theft settings.
-THEFT_RATE = 0.10              # share of meters with theft
+RATES = (1, 2, 5, 10, 15, 20, 25, 30)   # percent of the meters with theft
+REFERENCE = (10, "uniform")    # the variant that we made first
+
+# Share of each class (1 to 12) in the theft meters. The nonuniform shares are
+# our assumption. We found no study that gives the shares of these classes.
+CLASS_WEIGHTS = {
+    "uniform": (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    "nonuniform": (20, 14, 13, 12, 5, 8, 7, 6, 4, 3, 5, 3),
+}
+
 THEFT_DAYS = (7, 15, 30)       # possible lengths of a theft period
 THEFT_DAYS_SHARE = (0.40, 0.35, 0.25)   # probability of each length
 FACTOR = (0.2, 0.8)            # range of the reduction factor
@@ -53,7 +64,10 @@ SPLITS = {"train": 0.70, "validation": 0.15, "test": 0.15}
 
 
 def dataset_folder(name):
-    """Return the folder of a finished dataset."""
-    if (OUT / "data").exists():     # the code is inside the published dataset
-        return OUT
-    return OUT / FOLDERS[name]
+    """Return the folder of one source."""
+    return OUT / "sources" / FOLDERS[name]
+
+
+def variant_folder(name, percent, mix):
+    """Return the folder of one variant, for example fraud_05pct/uniform."""
+    return dataset_folder(name) / "variants" / f"fraud_{percent:02d}pct" / mix

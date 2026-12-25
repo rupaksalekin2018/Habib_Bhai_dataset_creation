@@ -1,0 +1,13 @@
+theft_class,class_name,equation,reported_daily_energy
+1,constant reduction,y(t) = a x(t),lower
+2,zero reading in the peak window,y(t) = 0 in W,lower
+3,random reduction each hour,y(t) = a(t) x(t),lower
+4,reduction in the peak window,y(t) = a x(t) in W,lower
+5,random share of the daily mean,y(t) = a(t) mean(x),lower
+6,upper limit,"y(t) = min(x(t), a max(x))",lower
+7,constant subtraction,"y(t) = max(x(t) - a mean(x), 0)",lower
+8,growing reduction in the day,y(t) = (1 - (1 - a) t / 23) x(t),lower
+9,daily mean,y(t) = mean(x),same
+10,reversed day,y(t) = x(23 - t),same
+11,peak energy moved to other hours,y(t) = a x(t) in W; the other hours get equal parts of the rest,same
+12,replay of a low day,y(t) = reading in hour t of the lowest day in the 30 days before,lower

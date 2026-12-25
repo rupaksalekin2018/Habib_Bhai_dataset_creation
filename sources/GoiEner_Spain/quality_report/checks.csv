@@ -1,0 +1,18 @@
+check,01pct_uniform,01pct_nonuniform,02pct_uniform,02pct_nonuniform,05pct_uniform,05pct_nonuniform,10pct_uniform,10pct_nonuniform,15pct_uniform,15pct_nonuniform,20pct_uniform,20pct_nonuniform,25pct_uniform,25pct_nonuniform,30pct_uniform,30pct_nonuniform
+missing or repeated rows,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+empty readings,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+changed readings outside the theft period,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+wrong hour labels,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+wrong day labels,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+wrong class labels,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+wrong gap counts,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+meters in the wrong split,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+readings that differ between the files,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+meters with the same true readings,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+events that do not agree with their class,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+"theft periods with a wrong number, place or length",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+theft classes without meters,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+wrong number of theft meters,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+classes with a wrong number of meters,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+theft meters that are not in the next rate,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+theft meters that are not in the uniform mix,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

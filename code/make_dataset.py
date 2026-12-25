@@ -1,38 +1,31 @@
-"""Add theft to the clean hourly readings and write the CSV files.
+"""Add theft to the clean hourly readings and write the variants of one source.
 
 Example:  python make_dataset.py fluvius
 """
 
 import argparse
-import shutil
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 
 from common import list_days, load_clean, take_days
-from settings import (FACTOR, FOLDERS, FULL_FILES, HOURS, MIN_ACTIVE_DAY_SHARE,
-                      MIN_CHANGE, MIN_CHANGED_DAY_SHARE, MIN_DAY_KWH, REPLAY_DAYS,
-                      SEED, SPLITS, THEFT_DAYS, THEFT_DAYS_SHARE, THEFT_RATE, WORK,
-                      YEAR, dataset_folder)
+from settings import (CHUNK, CLASS_WEIGHTS, FACTOR, FOLDERS, HOURS, LABELS,
+                      MIN_ACTIVE_DAY_SHARE, MIN_CHANGE, MIN_CHANGED_DAY_SHARE,
+                      MIN_DAY_KWH, RATES, REFERENCE, REPLAY_DAYS, SEED, SPLITS,
+                      THEFT_DAYS, THEFT_DAYS_SHARE, YEAR, dataset_folder,
+                      variant_folder)
 from theft_models import CLASS_NAMES, apply_theft, peak_start
-
-LABELS = [f"y{hour:02d}" for hour in range(24)]
-CHUNK = 365_000                # days that we write at one time
-
-# Share of each class when --mix is "weighted".
-WEIGHTS = [20, 14, 13, 12, 5, 8, 7, 6, 4, 3, 5, 3]
+from variants import order_theft_meters, theft_meter_count
 
 
-def choose_classes(meters, rate, mix, rng):
-    """Give class 0 to normal meters and class 1 to 12 to theft meters."""
-    count = int(rate * meters + 0.5)
-    shares = np.ones(12) if mix == "uniform" else np.array(WEIGHTS)
-    exact = count * shares / shares.sum()
-    number = np.floor(exact).astype(int)
-    largest_rest = np.argsort(-(exact - number), kind="stable")
-    number[largest_rest[:count - number.sum()]] += 1
+def choose_classes(meters, percent, rng):
+    """Give class 0 to normal meters and class 1 to 12 to theft meters.
 
+    The classes have equal shares. The first classes get the remaining meters.
+    """
+    count = theft_meter_count(meters, percent)
+    number = np.full(12, count // 12)
+    number[:count % 12] += 1
     classes = np.zeros(meters, dtype=int)
     thieves = rng.permutation(meters)[:count]
     classes[thieves] = np.repeat(np.arange(1, 13), number)
@@ -87,110 +80,114 @@ def has_effect(true, false):
             and changed.sum() >= MIN_CHANGE * true.sum(dtype=np.float64))
 
 
-def add_theft(kwh, reported, first_row, days, classes, rng):
-    """Put the theft in reported and return one record for each theft period.
+def make_event(kwh, first, length, theft_class, factor, rng):
+    """Return one theft period with its reported readings."""
+    true = kwh[first:first + length]
+    start = peak_start(true)
+    old_day = lowest_day(kwh[first - REPLAY_DAYS:first])
+    reported = apply_theft(true, theft_class, factor, start, old_day, rng)
+    return {
+        "theft_class": theft_class, "class_name": CLASS_NAMES[theft_class],
+        "first_day": first, "days": length,
+        "factor": factor if theft_class in (1, 4, 6, 7, 8, 11) else None,
+        "window_start_hour": start if theft_class in (2, 4, 11) else None,
+        "drawn_factor": factor, "reported": reported.astype(np.float32),
+        "has_effect": has_effect(true, reported),
+    }
 
-    reported is a copy of the true readings kwh. A theft meter has one theft
-    period in each year of its record.
+
+def is_flat(kwh):
+    """Find a home that uses almost the same energy in each hour.
+
+    The mean, the reverse and the replay of such days are the same as the true
+    days. Thus, the classes 9, 10 and 12 have no effect in one or more years.
     """
+    for year_start, year_end in split_years(len(kwh)):
+        starts = possible_starts(kwh[year_start:year_end], max(THEFT_DAYS))
+        for theft_class in (9, 10, 12):
+            if not any(make_event(kwh, year_start + start, max(THEFT_DAYS), theft_class,
+                                  1, None)["has_effect"] for start in starts):
+                return True
+    return False
+
+
+def draw_event(kwh, year_start, year_end, length, theft_class, rng):
+    """Draw start days until the theft has an effect."""
+    starts = possible_starts(np.array(kwh[year_start:year_end]), length)
+    while True:
+        first_in_year = rng.choice(starts)
+        factor = round(float(rng.uniform(*FACTOR)), 3)
+        event = make_event(kwh, int(year_start + first_in_year), length,
+                           theft_class, factor, rng)
+        if event["has_effect"]:
+            return event
+        starts = starts[starts != first_in_year]     # try a different day
+
+
+def add_theft(kwh, first_row, days, classes, rng):
+    """Return the theft periods: one in each year of each theft meter."""
     events = []
     for meter in np.nonzero(classes)[0]:
-        theft_class = int(classes[meter])
         for year_start, year_end in split_years(int(days[meter])):
             length = int(rng.choice(THEFT_DAYS, p=THEFT_DAYS_SHARE))
-            year_row = first_row[meter] + year_start
-            year = np.array(kwh[year_row:first_row[meter] + year_end])
-            starts = possible_starts(year, length)
-            while True:
-                first_in_year = rng.choice(starts)
-                first = int(year_row + first_in_year)
-                factor = round(float(rng.uniform(*FACTOR)), 3)
-                true = kwh[first:first + length]
-                start = peak_start(true)
-                old_day = lowest_day(kwh[first - REPLAY_DAYS:first])
-                false = apply_theft(true, theft_class, factor, start, old_day, rng)
-                if has_effect(true, false):
-                    break
-                starts = starts[starts != first_in_year]     # try a different day
-            reported[first:first + length] = false
-            events.append({
-                "row": meter, "theft_class": theft_class,
-                "class_name": CLASS_NAMES[theft_class],
-                "first_day": first, "days": length,
-                "factor": factor if theft_class in (1, 4, 6, 7, 8, 11) else None,
-                "window_start_hour": start if theft_class in (2, 4, 11) else None,
-            })
+            event = draw_event(kwh, int(first_row[meter]) + year_start,
+                               int(first_row[meter]) + year_end, length,
+                               int(classes[meter]), rng)
+            events.append({"row": int(meter), "year_start": year_start,
+                           "year_end": year_end, **event})
     return events
 
 
-def day_table(ids, dates, values, filled, changed, classes):
-    """Make a table with one row for each day of each meter."""
-    theft_day = changed.any(axis=1)
-    columns = {"meter_id": ids, "date": dates}
-    for hour, name in enumerate(HOURS):
-        columns[name] = values[:, hour]
-    columns["hours_filled"] = filled
-    columns["theft"] = theft_day.astype(np.uint8)
-    columns["theft_class"] = (theft_day * classes).astype(np.uint8)
-    for hour, name in enumerate(LABELS):
-        columns[name] = changed[:, hour].astype(np.uint8)
-    return pl.DataFrame(columns)
+def change_classes(kwh, first_row, events, classes, rng):
+    """Give the theft periods the classes of the other mix.
+
+    A period keeps its days and its factor. We draw a different start day only
+    if the new class has no effect on these days.
+    """
+    changed = []
+    for event in events:
+        meter, theft_class = event["row"], int(classes[event["row"]])
+        if theft_class == event["theft_class"]:
+            changed.append(event)
+            continue
+        new = make_event(kwh, event["first_day"], event["days"], theft_class,
+                         event["drawn_factor"], rng)
+        if not new["has_effect"]:
+            new = draw_event(kwh, int(first_row[meter]) + event["year_start"],
+                             int(first_row[meter]) + event["year_end"],
+                             event["days"], theft_class, rng)
+        changed.append({**event, **new})
+    return changed
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("name", choices=FOLDERS)
-    parser.add_argument("--rate", type=float, default=THEFT_RATE)
-    parser.add_argument("--mix", choices=["uniform", "weighted"], default="uniform")
-    parser.add_argument("--out", type=Path, help="folder for the CSV files")
-    options = parser.parse_args()
+def write_profiles(path, kwh, filled, ids, owner, dates):
+    """Write the true readings of all the meters."""
+    with open(path, "wb") as file:
+        for first in range(0, len(kwh), CHUNK):
+            part = np.arange(first, min(first + CHUNK, len(kwh)))
+            table = pl.DataFrame({"meter_id": ids[owner[part]], "date": dates[part]})
+            table = table.hstack(pl.DataFrame(take_days(kwh, part), schema=HOURS))
+            table = table.with_columns(pl.Series("hours_filled", filled[part]))
+            table.write_csv(file, include_header=first == 0)
 
-    folder = options.out or dataset_folder(options.name)
-    data = folder / "data"
-    data.mkdir(parents=True, exist_ok=True)
-    kwh, filled, meters = load_clean(options.name)
+
+def write_variant(folder, events, classes, splits, kwh, filled, meters, owner, dates):
+    """Write the four files of one variant."""
+    folder.mkdir(parents=True, exist_ok=True)
     ids = meters["meter_id"].to_numpy()
-    days = meters["days"].to_numpy()
-    first_row, owner, dates = list_days(meters)
 
-    rng = np.random.default_rng(SEED)
-    classes = choose_classes(len(ids), options.rate, options.mix, rng)
-    splits = choose_splits(classes, rng)
+    # Write the list of the meters.
+    meters.with_columns(
+        pl.Series("split", splits.tolist()),
+        pl.Series("theft", (classes > 0).astype(int)),
+        pl.Series("theft_class", classes),
+    ).write_csv(folder / "meters.csv")
 
-    # Keep the reported readings in a file, because they can use much memory.
-    copy = WORK / options.name / "reported.bin"
-    shutil.copyfile(WORK / options.name / "kwh.bin", copy)
-    reported = np.memmap(copy, dtype=np.float32, mode="r+", shape=kwh.shape)
-    events = add_theft(kwh, reported, first_row, days, classes, rng)
-
-    def write_days(path, rows):
-        """Write the selected days with their labels."""
-        with open(path, "wb") as file:
-            for first in range(0, len(rows), CHUNK):
-                part = rows[first:first + CHUNK]
-                days_reported = take_days(reported, part)
-                changed = days_reported != take_days(kwh, part)
-                table = day_table(ids[owner[part]], dates[part], days_reported,
-                                  filled[part], changed, classes[owner[part]])
-                table.write_csv(file, include_header=first == 0)
-
-    # Write one file with all meters, then one file for each split.
-    write_days(data / f"{FULL_FILES[options.name]}.csv", np.arange(len(kwh)))
-    for split in SPLITS:
-        rows = np.nonzero((splits == split)[owner])[0]
-        write_days(data / f"{split}.csv", rows)
-
-    # Write the true readings of the theft days.
-    rows = np.concatenate([np.arange(event["first_day"],
-                                     event["first_day"] + event["days"])
-                           for event in events])
-    rows = rows[(reported[rows] != kwh[rows]).any(axis=1)]
-    true = pl.DataFrame({"meter_id": ids[owner[rows]], "date": dates[rows]})
-    true = true.hstack(pl.DataFrame(kwh[rows], schema=HOURS))
-    true.write_csv(data / "true_readings_of_theft_days.csv")
-
-    # Write the theft list and the meter list.
-    table = pl.DataFrame(events, infer_schema_length=None)
+    # Write the list of the theft periods.
+    names = ["row", "theft_class", "class_name", "first_day", "days", "factor",
+             "window_start_hour"]
+    table = pl.DataFrame([{name: event[name] for name in names} for event in events],
+                         infer_schema_length=None)
     first = table["first_day"].to_numpy()
     last = first + table["days"].to_numpy() - 1
     table.select(
@@ -198,16 +195,80 @@ def main():
         "theft_class", "class_name",
         pl.Series("start_date", dates[first]), pl.Series("end_date", dates[last]),
         "days", "factor", "window_start_hour",
-    ).write_csv(data / "theft_events.csv")
-    meters.with_columns(
-        pl.Series("split", splits.tolist()),
-        pl.Series("theft", (classes > 0).astype(int)),
-        pl.Series("theft_class", classes),
-    ).write_csv(data / "meters.csv")
-    del reported
-    copy.unlink()
-    print(options.name, len(ids), "meters,", int((classes > 0).sum()), "with theft,",
-          len(events), "theft periods")
+    ).write_csv(folder / "theft_events.csv")
+
+    # Write the reported readings and the true readings of the changed days.
+    rows = np.concatenate([np.arange(event["first_day"],
+                                     event["first_day"] + event["days"])
+                           for event in events])
+    reported = np.concatenate([event["reported"] for event in events])
+    true = kwh[rows]
+    changed = reported != true
+    keep = changed.any(axis=1)
+    rows, reported, true, changed = rows[keep], reported[keep], true[keep], changed[keep]
+    days = pl.DataFrame({"meter_id": ids[owner[rows]], "date": dates[rows]})
+    days.hstack(pl.DataFrame(true, schema=HOURS)).write_csv(
+        folder / "true_readings_of_theft_days.csv")
+    days.hstack(pl.DataFrame(reported, schema=HOURS)).with_columns(
+        pl.Series("hours_filled", filled[rows]),
+        pl.lit(1).alias("theft"),
+        pl.Series("theft_class", classes[owner[rows]]),
+    ).hstack(pl.DataFrame(changed.astype(np.uint8), schema=LABELS)).write_csv(
+        folder / "theft_days.csv")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("name", choices=FOLDERS)
+    name = parser.parse_args().name
+
+    kwh, filled, meters = load_clean(name)
+    days = meters["days"].to_numpy()
+    first_row, owner, dates = list_days(meters)
+    folder = dataset_folder(name)
+    for part in ("standardized", "metadata"):
+        (folder / part).mkdir(parents=True, exist_ok=True)
+
+    # Make the reference variant first. It gives the split of each meter.
+    rng = np.random.default_rng(SEED)
+    reference = choose_classes(len(meters), REFERENCE[0], rng)
+    splits = choose_splits(reference, rng)
+    events = add_theft(kwh, first_row, days, reference, rng)
+
+    # Add the theft meters of the higher rates.
+    flat = np.array([is_flat(np.array(kwh[first:first + length]))
+                     for first, length in zip(first_row, days)])
+    print(name, flat.sum(), "homes with flat use", flush=True)
+    rng = np.random.default_rng([SEED, 1])
+    order, order_classes = order_theft_meters(reference, splits, flat, rng)
+    all_classes = {}
+    for mix in CLASS_WEIGHTS:
+        all_classes[mix] = np.zeros(len(meters), dtype=int)
+        all_classes[mix][order] = order_classes[mix]
+    more = np.where(reference == 0, all_classes["uniform"], 0)
+    events += add_theft(kwh, first_row, days, more, rng)
+    events.sort(key=lambda event: event["first_day"])
+    all_events = {"uniform": events}
+    all_events["nonuniform"] = change_classes(
+        kwh, first_row, events, all_classes["nonuniform"], rng)
+
+    # A variant has the first theft meters of the sequence.
+    for percent in RATES:
+        selected = np.zeros(len(meters), dtype=bool)
+        selected[order[:theft_meter_count(len(meters), percent)]] = True
+        for mix in CLASS_WEIGHTS:
+            chosen = [event for event in all_events[mix] if selected[event["row"]]]
+            write_variant(variant_folder(name, percent, mix), chosen,
+                          np.where(selected, all_classes[mix], 0), splits,
+                          kwh, filled, meters, owner, dates)
+            print(name, f"{percent}%", mix, selected.sum(), "theft meters,",
+                  len(chosen), "theft periods", flush=True)
+
+    meters.select("meter_id").with_columns(
+        pl.Series("split", splits.tolist())
+    ).write_csv(folder / "metadata" / "customer_splits.csv")
+    write_profiles(folder / "standardized" / "load_profiles.csv", kwh, filled,
+                   meters["meter_id"].to_numpy(), owner, dates)
 
 
 if __name__ == "__main__":

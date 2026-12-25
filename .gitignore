@@ -1,5 +1,6 @@
 # Large files. Get them from the data repository.
-data/
+standardized/
+variants/
 upload/
 work/
 

@@ -1,4 +1,4 @@
-"""Put one finished dataset and its code in one zip file for publication.
+"""Put one source, its variants and the code in one zip file for publication.
 
 Example:  python make_zip.py fluvius
 """
@@ -7,29 +7,28 @@ import argparse
 import zipfile
 from pathlib import Path
 
-from settings import FOLDERS, OUT
+from settings import FOLDERS, OUT, dataset_folder
 
-CODE = Path(__file__).resolve().parent
+ROOT = "SynElecTh"             # name of the folder in the zip file
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("name", choices=FOLDERS)
     name = parser.parse_args().name
-    folder = OUT / FOLDERS[name]
 
-    files = {path: path.relative_to(OUT) for path in sorted(folder.rglob("*"))}
-    other_datasets = {f"prepare_{other}.py" for other in FOLDERS if other != name}
-    for path in sorted(CODE.iterdir()):
-        if path.name not in other_datasets | {"make_zip.py"}:
-            files[path] = Path(folder.name, "code", path.name)
+    other_sources = {f"prepare_{other}.py" for other in FOLDERS if other != name}
+    paths = [OUT / "README.md"]
+    for folder in (OUT / "metadata", OUT / "code", dataset_folder(name)):
+        paths += [path for path in sorted(folder.rglob("*"))
+                  if path.is_file() and path.name not in other_sources
+                  and not path.name.startswith(".") and path.suffix != ".pyc"]
 
     (OUT / "upload").mkdir(exist_ok=True)
-    target = OUT / "upload" / f"{folder.name}.zip"
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
-        for path, place in files.items():
-            if path.is_file() and not path.name.startswith("."):
-                archive.write(path, place)
+    target = OUT / "upload" / f"{ROOT}_{FOLDERS[name]}.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        for path in paths:
+            archive.write(path, Path(ROOT) / path.relative_to(OUT))
     with zipfile.ZipFile(target) as archive:
         if archive.testzip():
             raise SystemExit("The zip file is damaged.")

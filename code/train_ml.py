@@ -10,8 +10,9 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from load_data import WEEKS, load_split
+from make_full_files import add_variant_options
 from results import save_results
-from settings import FOLDERS, SEED, TRAIN_METERS, dataset_folder
+from settings import FOLDERS, SEED, TRAIN_METERS, variant_folder
 
 SMALL = 1e-3                   # kWh. It prevents a division by zero.
 
@@ -41,8 +42,10 @@ def make_features(kwh):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("name", choices=FOLDERS)
-    name = parser.parse_args().name
-    folder = dataset_folder(name)
+    add_variant_options(parser)
+    options = parser.parse_args()
+    name = options.name
+    folder = variant_folder(name, options.rate, options.mix)
 
     data = {}
     for split in ("train", "validation", "test"):
@@ -55,7 +58,7 @@ def main():
     model.fit(data["train"][0], data["train"][1] > 0)
     scores = {split: model.predict_proba(data[split][0])[:, 1]
               for split in ("validation", "test")}
-    save_results(folder, "gradient_boosting", len(data["train"][1]),
+    save_results(options, "gradient_boosting", len(data["train"][1]),
                  data["validation"][1], scores["validation"],
                  data["test"][1], scores["test"])
 

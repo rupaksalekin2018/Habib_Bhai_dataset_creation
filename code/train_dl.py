@@ -14,8 +14,9 @@ from sklearn.metrics import average_precision_score
 from torch import nn
 
 from load_data import load_split
+from make_full_files import add_variant_options
 from results import save_results
-from settings import EPOCHS, FOLDERS, SEED, TRAIN_METERS, dataset_folder
+from settings import EPOCHS, FOLDERS, SEED, TRAIN_METERS, variant_folder
 
 
 class TheftNet(nn.Module):
@@ -54,8 +55,10 @@ def predict(model, x, device):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("name", choices=FOLDERS)
-    name = parser.parse_args().name
-    folder = dataset_folder(name)
+    add_variant_options(parser)
+    options = parser.parse_args()
+    name = options.name
+    folder = variant_folder(name, options.rate, options.mix)
     torch.manual_seed(SEED)
     device = "cuda" if torch.cuda.is_available() else (
         "mps" if torch.backends.mps.is_available() else "cpu")
@@ -89,7 +92,7 @@ def main():
     model.load_state_dict(best_model)
     scores = {split: predict(model, x[split], device).reshape(-1)
               for split in ("validation", "test")}
-    save_results(folder, "convolutional_network", target.numel(),
+    save_results(options, "convolutional_network", target.numel(),
                  classes["validation"].reshape(-1), scores["validation"],
                  classes["test"].reshape(-1), scores["test"])
 

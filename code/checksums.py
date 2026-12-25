@@ -26,9 +26,10 @@ def main():
     folder = dataset_folder(options.name)
     published = folder / "quality_report" / "checksums.csv"
 
-    paths = [path for path in sorted((folder / "data").glob("*.csv"))
+    paths = [path for part in ("standardized", "variants")
+             for path in sorted((folder / part).rglob("*.csv"))
              if not path.name.startswith(".")]
-    found = {path.name: file_checksum(path) for path in paths}
+    found = {path.relative_to(folder).as_posix(): file_checksum(path) for path in paths}
     if options.save:
         pl.DataFrame({"file": list(found), "sha256": list(found.values())}
                      ).write_csv(published)
@@ -36,12 +37,12 @@ def main():
         return
 
     expected = dict(pl.read_csv(published).iter_rows())
+    different = [name for name in expected if found.get(name) != expected[name]]
     for name in expected:
-        same = found.get(name) == expected[name]
-        print(f"{name}: {'identical' if same else 'DIFFERENT'}")
-    if found != expected:
+        print(f"{name}: {'DIFFERENT' if name in different else 'identical'}")
+    if different:
         raise SystemExit("The files are not the same as the published files.")
-    print("All the files are identical to the published files.")
+    print(len(expected), "files are identical to the published files.")
 
 
 if __name__ == "__main__":
